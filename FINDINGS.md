@@ -166,6 +166,18 @@ The demo's decision prompt names five companies. To cover the S&P 500, the phone
 
 **Retrieval is cheap.** The table embeds into 12,934 name and alias rows at 256 dimensions, stored as signed bytes: 3.2 MB, or 2.1 MB gzipped. A decision takes 8.4 ms on average on the Mac (10.5 ms at p95), with one embedding and a scan and no 2B call. QVAC's `createVectorIndex` found the same candidates a little faster (1.1–1.7 ms against 4.4 ms for the scan). The plain scan stayed, because it ships as one asset and is easy to test. Adding all rows to QVAC's index in one call crashed its worker; batches of 1,000 worked.
 
+## Funded Nest: paying for what the phone does not know (21 November)
+
+Circle's "The Funded Agent Index" (19 November) found that a USDC budget and paid tools raised agents' task completion by 30.8 points for $0.046 more per task. I ran the same comparison on Nest's merchant pipeline, on the blind S&P 500 set (`classifier/cases-sp500.json`, 143 cases), with the paid lookup off and then on. Without it the phone got **106 of 143** right; with it, **123 of 143**, +11.9 points. Neither condition made a wrong buy. The lookup was paid 93 times, 0.93 USDC in all, or **0.0065 USDC per decision** on top of on-device models that cost nothing per decision; each extra correct decision cost about 0.055 USDC. The spend is computed at 0.01 USDC a lookup, not paid.
+
+The gain is mostly the demo table's coverage: 9 of the 17 extra correct decisions are the five companies the table was first written for, and 56 of the 93 lookups were for merchants with no listed owner, which changed nothing in the score (in the app they feed the category fallback, left out here). The blind set has also shaped both stages once. It is one run with no significance test. The full write-up and the commands are in `docs/funded-nest.md`.
+
+## Paying gas in USDC (21 November)
+
+**Circle Paymaster needs twice the quickstart's verification gas for a WDK EIP-7702 wallet.** On Ethereum Sepolia, a UserOperation from a WDK account delegated through EIP-7702 needed `paymasterVerificationGasLimit` 400000, not the 200000 in Circle's quickstart. The paymaster checks the USDC permit, and from a delegated account that check goes through the delegate's ERC-1271 path, which costs more. At 200k it runs out of gas only at a real gas price, so gas estimation passes and the bundler drops the operation at its final simulation, with nothing on chain to show why. The first operation cost 3.32 USDC in gas on Sepolia: about 890k gas at 1.21 gwei, including the 7702 delegation and Sepolia's state-gas rule. Script: `scripts/spike-circle-paymaster.ts` (`SPIKE_PM_VGL` sets the limit).
+
+**On Arc testnet a plain WDK wallet pays its own gas in USDC.** USDC is Arc's native gas token, so an ordinary transaction from the phone's WDK package needs no paymaster and no bundler. A USDC transfer cost 0.00085 USDC in gas and a buy on the index seller 0.0024 USDC, each included in about 1.7 s. Script: `scripts/spike-arc.ts`.
+
 ## What is not real
 
 The shares are stand-in tokens at fixed placeholder prices. The token is my own copy of the USD₮0 code, not USD₮0, and has no value. Card events in the table above were typed in, not tapped. The page has no login because it only answers the machine it runs on.
