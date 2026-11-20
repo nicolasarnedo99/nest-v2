@@ -25,7 +25,7 @@ v2 runs on **Arc testnet**, Circle's chain, where USDC is the gas token. Ethereu
 - **Discovery through Circle's Discovery API,** one call listing every x402 service that takes USDC, next to the ERC-8004 lookup.
 
 ## Tier 3: Crossmint and the second priority
-11. **Real goods through Crossmint's checkout,** replacing the demo shop. The server already gets Crossmint price quotes. Agent Checkouts (the API Menta shows off) runs in production only, with no test mode, so the demo runs a real checkout through search, cart, shipping and total, then cancels before the payment step: nothing is bought, and Crossmint bills 0.05 USD per started checkout. Built once on morty, it serves v1, v2 and v3 alike, since it is card-based and touches no chain.
+11. **Real goods through Crossmint's checkout** (deferred, 21 Nov 2026: too slow to build for the demos; only if Nest is ever deployed), replacing the demo shop. The server already gets Crossmint price quotes. Agent Checkouts (the API Menta shows off) runs in production only, with no test mode, so the demo runs a real checkout through search, cart, shipping and total, then cancels before the payment step: nothing is bought, and Crossmint bills 0.05 USD per started checkout. Built once on morty, it serves v1, v2 and v3 alike, since it is card-based and touches no chain.
 12. **Crossmint wallets as an alternative wallet layer,** next to WDK and Menta.
 13. **Subsy:** to be placed once its fit is clear.
 
