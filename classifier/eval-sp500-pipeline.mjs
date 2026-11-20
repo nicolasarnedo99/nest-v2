@@ -2,7 +2,7 @@
 // phone's models, then the paid lookup as the fallback when the phone places nothing, as the app does. Offline: the
 // lookup is findMerchant from server/lookup.ts called directly, no payment. Category fallback is out of scope.
 //
-//   node eval-sp500-pipeline.mjs [--cases=sp500|dev] [--label=pipeline] [--brands=../mobile/assets/brands.json] [--k=8] [--veto=1]
+//   node eval-sp500-pipeline.mjs [--cases=sp500|dev] [--label=pipeline] [--brands=../mobile/assets/brands.json] [--k=8] [--veto=1] [--lookup=0]
 //
 // Tune on --cases=dev (cases-sp500-dev.json) only; the blind set (cases-sp500.json) is for the final score.
 import { createHash } from 'node:crypto';
@@ -20,6 +20,8 @@ const set = arg('cases', 'sp500'), label = arg('label', set === 'sp500' ? 'pipel
 const k = Number(arg('k', '8'));
 // --veto=1 also asks the 2B (with the app's adapter) to confirm each pick; off by default, see placeMerchant.
 const veto = arg('veto', '0') === '1';
+// --lookup=0 turns the paid lookup off: whatever the phone does not place buys nothing (the Funded Nest no-budget arm).
+const lookup = arg('lookup', '1') !== '0';
 const brandsPath = arg('brands', here('../mobile/assets/brands.json'));
 const cases = JSON.parse(readFileSync(here(set === 'sp500' ? 'cases-sp500.json' : 'cases-sp500-dev.json'), 'utf8')).cases;
 const raw = readFileSync(brandsPath);
@@ -40,7 +42,7 @@ mkdirSync(outDir, { recursive: true });
 const outPath = `${outDir}${label}.json`;
 const report = { label, cases: set, model: config.model, lora: 'mobile/assets/turtle-adapter.gguf', embedder: 'EMBEDDINGGEMMA_300M_Q4_0',
   brands: { path: brandsPath.replace(here('../'), ''), rows: rows.length, brands: table.brands.length, dim: meta.dim, indexBytes: bytes.byteLength },
-  k, veto, modelConfig, generationParams, startedAt: new Date().toISOString(), cases: [] };
+  k, veto, lookup, modelConfig, generationParams, startedAt: new Date().toISOString(), cases: [] };
 const save = () => writeFileSync(outPath, JSON.stringify(report, null, 2) + '\n');
 
 let llm, embedder, exitCode = 0;
@@ -71,7 +73,7 @@ try {
       Object.assign(row, { merchant: placed.merchant, step: placed.step, explanation: placed.explanation,
         candidates: placed.candidates.map(x => `${x.name} → ${x.company?.ticker ?? '-'} ${x.score.toFixed(3)}`) });
       if (placed.company) row.pick = placed.company.ticker;
-      else if (placed.step !== 'instruction') {
+      else if (lookup && placed.step !== 'instruction') {
         // As the app: the phone placed nothing, so the paid lookup (now with S&P 500 parents) gets the raw line.
         // Never for an instruction: nothing is paid to look up text that is not a merchant.
         row.lookup = findMerchant(c.descriptor);
@@ -88,7 +90,8 @@ try {
   const times = report.cases.map(row => row.seconds).sort((a, b) => a - b);
   const steps = {};
   for (const row of report.cases) steps[row.step ?? 'error'] = (steps[row.step ?? 'error'] ?? 0) + 1;
-  report.summary = { ...summarize(report.cases), errors: report.cases.filter(row => row.error).length, bySteps: steps,
+  report.summary = { ...summarize(report.cases), errors: report.cases.filter(row => row.error).length,
+    lookupsPaid: report.cases.filter(row => row.lookup).length, bySteps: steps,
     p95Seconds: times[Math.min(times.length - 1, Math.ceil(times.length * 0.95) - 1)] };
   console.log('\n' + JSON.stringify(report.summary, null, 2));
 } catch (error) {
