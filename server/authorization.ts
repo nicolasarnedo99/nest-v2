@@ -4,7 +4,8 @@ import { encodeAbiParameters, keccak256, stringToHex, type Address, type Hex } f
 export type Order = {
   company: number; orderId: Hex; buyer: Address; value: bigint; validAfter: bigint; validBefore: bigint;
 };
-export type TokenDomain = { name: string; chainId: number; token: Address };
+// version is the token's EIP-712 version: '1' for USD₮0 (the default), '2' for Circle's USDC.
+export type TokenDomain = { name: string; chainId: number; token: Address; version?: string };
 
 // Thrown when a signature does not match its order: a refusal, not an outage.
 export class SignatureRejected extends Error {}
@@ -22,7 +23,7 @@ export const orderNonce = (company: number, orderId: Hex): Hex =>
 // the validity window. The nonce ties the signature to one company and order.
 export function receiveAuthorization(domain: TokenDomain, seller: Address, order: Order) {
   return {
-    domain: { name: domain.name, version: '1', chainId: domain.chainId, verifyingContract: domain.token },
+    domain: { name: domain.name, version: domain.version ?? '1', chainId: domain.chainId, verifyingContract: domain.token },
     types: { ReceiveWithAuthorization: [
       { name: 'from', type: 'address' }, { name: 'to', type: 'address' }, { name: 'value', type: 'uint256' },
       { name: 'validAfter', type: 'uint256' }, { name: 'validBefore', type: 'uint256' }, { name: 'nonce', type: 'bytes32' },

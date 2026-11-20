@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeFunctionData, encodeAbiParameters, keccak256, parseAbi, type Address, type Hex } from 'viem';
 import { orderIdFor, orderNonce, receiveAuthorization } from '../../server/authorization.js';
-import { buildOrder, buyCall, onSeller } from '../../mobile/lib/order.js';
+import { buildOrder, buyCall, buyFees, onSeller } from '../../mobile/lib/order.js';
 import config from '../../mobile/turtle.config.json';
 import { checkOrder } from '../../mobile/lib/pay.js';
 
@@ -32,9 +32,29 @@ describe('buildOrder: the phone builds the order the Mac used to build', () => {
     expect(() => checkOrder(built().typed, { buyer, value: 500000n, chain, nowSeconds: now })).not.toThrow();
   });
 
+  it('signs with the token\'s own EIP-712 version: "2" for Circle\'s USDC on Arc, "1" when unset (USD₮0)', () => {
+    expect(built().typed.domain.version).toBe('1');
+    const arc = { chainId: 5042002, token: '0x3600000000000000000000000000000000000000', seller: '0xf46f48677e11aae0f3354aa69b2fa10c8fd8dbe8',
+      tokenName: 'USDC', tokenVersion: '2', sellerKind: 'index' };
+    const { typed } = buildOrder({ chain: arc, buyer, company: 3, eventId: 'phone-1-2', value: 500000n, nowSeconds: now });
+    expect(typed.domain).toEqual({ name: 'USDC', version: '2', chainId: 5042002, verifyingContract: arc.token });
+    expect(() => checkOrder(typed, { buyer, value: 500000n, chain: arc, nowSeconds: now })).not.toThrow();
+    // A signature under another version would be refused by the token, so the phone refuses to make one.
+    expect(() => checkOrder(typed, { buyer, value: 500000n, chain: { ...arc, tokenVersion: '1' }, nowSeconds: now })).toThrow('version');
+  });
+
   it('gives one card tap one order id, so it can only buy once', () => {
     expect(built().order.orderId).toBe(built().order.orderId);
     expect(buildOrder({ chain, buyer, company: 3, eventId: 'phone-1-3', value: 500000n, nowSeconds: now }).order.orderId).not.toBe(built().order.orderId);
+  });
+});
+
+describe('buyFees: the gas price Arc keeps', () => {
+  // Arc drops a transaction under its 20 gwei base-fee floor without an error, so the fee is never left to an estimate.
+  it('offers twice the base fee, never under 40 gwei, and no tip; strings, since it crosses into the worklet as JSON', () => {
+    expect(buyFees(20_000_000_000n)).toEqual({ maxFeePerGas: '40000000000', maxPriorityFeePerGas: '0' });
+    expect(buyFees(0n).maxFeePerGas).toBe('40000000000');
+    expect(buyFees(30_000_000_000n).maxFeePerGas).toBe('60000000000');
   });
 });
 

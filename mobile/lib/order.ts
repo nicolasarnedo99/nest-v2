@@ -23,12 +23,17 @@ export function buildOrder(input: { chain: Chain; buyer: string; company: number
   const order: Order = { company: input.company, orderId: orderIdFor(input.eventId), buyer: input.buyer as Address,
     value: input.value, validAfter: 0n, validBefore: BigInt(input.nowSeconds + VALIDITY_SECONDS) };
   const { domain, types, primaryType, message } = receiveAuthorization(
-    { name: chain.tokenName, chainId: chain.chainId, token: chain.token as Address }, chain.seller as Address, order);
+    { name: chain.tokenName, chainId: chain.chainId, token: chain.token as Address, version: chain.tokenVersion }, chain.seller as Address, order);
   // Strings, not bigints: the typed data crosses into the wallet's worklet as JSON.
   const typed: Typed & { types: typeof types } = { domain, types, primaryType, message: { ...message,
     value: message.value.toString(), validAfter: message.validAfter.toString(), validBefore: message.validBefore.toString() } };
   return { order, typed };
 }
+
+// Arc drops a transaction under its 20 gwei base-fee floor without an error, so the fee is set here, never estimated.
+// Strings, like the call's value: they cross into the wallet's worklet as JSON.
+const ARC_MIN_FEE = 40_000_000_000n;
+export const buyFees = (baseFee: bigint) => ({ maxFeePerGas: (2n * baseFee > ARC_MIN_FEE ? 2n * baseFee : ARC_MIN_FEE).toString(), maxPriorityFeePerGas: '0' });
 
 // The one call the phone's account runs: the seller pulls the signed payment and mints the shares.
 export const buyCall = (chain: Chain, order: Order, signature: Hex) => ({ to: chain.seller, value: '0',

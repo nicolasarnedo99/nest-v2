@@ -2,7 +2,8 @@
 // self-check: exactly the purchase asked for, on the right token, paying the
 // right seller, from this wallet, expiring soon.
 // sellerKind 'index' is IndexSeller (uint16 company ids); absent or 'stock' is StockSeller (uint8).
-export type Chain = { chainId: number; token: string; seller: string; tokenName: string; sellerKind?: string };
+// tokenVersion is the token's EIP-712 version: absent means '1' (USD₮0); Circle's USDC is '2'.
+export type Chain = { chainId: number; token: string; seller: string; tokenName: string; tokenVersion?: string; sellerKind?: string };
 export type Typed = { primaryType: string; domain: { name: string; version: string; chainId: number; verifyingContract: string };
   message: { from: string; to: string; value: string; validAfter: string; validBefore: string; nonce: string } };
 
@@ -14,6 +15,7 @@ export function checkOrder(typed: Typed, expected: { buyer: string; value: bigin
   const { domain, message } = typed;
   if (domain.chainId !== expected.chain.chainId) throw new Error('Order is for another chain');
   if (!same(domain.verifyingContract, expected.chain.token)) throw new Error('Order is for another token');
+  if (domain.version !== (expected.chain.tokenVersion ?? '1')) throw new Error('Order uses another token version');
   if (!same(message.to, expected.chain.seller)) throw new Error('Order pays someone other than the seller');
   if (!same(message.from, expected.buyer)) throw new Error('Order is from another wallet');
   if (BigInt(message.value) !== expected.value) throw new Error('Order amount differs from the one asked for');
