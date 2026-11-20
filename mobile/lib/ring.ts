@@ -10,7 +10,7 @@ export type Ring = { state: 'running' | 'done' | 'ended'; text: string }
   | { state: 'failed'; text: string; reason: string; retry: 'decide' | 'buy' | 'order' | null };
 
 export const askLine = (merchant: string, invest: bigint | null) =>
-  invest === null ? `Note this payment at ${merchant}?` : `Invest ${money(invest)} USD₮0 into ${merchant}?`;
+  invest === null ? `Note this payment at ${merchant}?` : `Invest ${money(invest)} USDC into ${merchant}?`;
 
 // The share and what limits it, under the question; a surprising share shows here before Confirm.
 export function shareLine(strategies: Strategies, amountText: string): string {
@@ -29,7 +29,7 @@ export function ring(entry: Entry | undefined, asked: string): Ring {
   if (steps.some(step => step.state === 'active' || step.state === 'pending')) return { state: 'running', text: asked };
   const failed = steps.find(step => step.state === 'failed');
   if (failed) {
-    const reason = failed.key === 'buy' && failed.title !== 'The buy failed on Sepolia' ? failed.detail : failed.title;
+    const reason = failed.key === 'buy' && !failed.title.startsWith('The buy failed on') ? failed.detail : failed.title;
     // A lookup cut short may have paid its fee, so it is never paid again from here.
     const retry = failed.key === 'buy' ? 'buy' : reason.startsWith('Lookup interrupted') ? null : 'decide';
     return { state: 'failed', text: asked, reason, retry };
@@ -48,7 +48,7 @@ function orderRing(entry: Extract<Entry, { order: unknown }>, asked: string): Ri
   const company = invest?.company ?? 'the company';
   if (pay?.error !== undefined) return { state: 'failed', text: ordered, reason: `Investing in ${company} failed: ${pay.error}`, retry: 'buy' };
   if (pay?.state === 'bought') return pay.confirmed === false
-    ? { state: 'failed', text: ordered, reason: `Investing in ${company} failed on Sepolia`, retry: 'buy' }
+    ? { state: 'failed', text: ordered, reason: `Investing in ${company} failed on ${pay.userOperation ? 'Sepolia' : 'Arc testnet'}`, retry: 'buy' }
     : { state: 'done', text: `${ordered} · invested ${pay.value !== undefined ? `${shown(pay.value)} ` : ''}in ${company}` };
   return { state: 'running', text: asked };
 }

@@ -7,7 +7,7 @@ export type Holding = { company: string; invested: bigint; buys: number };
 // The company a confirmed buy went to, or null: the one App.tsx paid (the model's company, else the lookup's listed
 // parent, else the category leader; for an order, its invest).
 export function boughtCompany(e: Entry): string | null {
-  if ('error' in e || e.pay?.state !== 'bought' || e.pay.confirmed !== true) return null;
+  if ('error' in e || 'received' in e || e.pay?.state !== 'bought' || e.pay.confirmed !== true) return null;
   return ('order' in e ? e.invest?.company : e.company || e.lookup?.listedParent || e.category?.leader) ?? null;
 }
 
@@ -17,7 +17,7 @@ export function holdings(entries: Entry[]): Holding[] {
   for (const e of entries) {
     const company = boughtCompany(e);
     if (!company) continue;
-    const value = 'error' in e ? undefined : e.pay?.value;
+    const value = 'pay' in e ? e.pay?.value : undefined;
     const h = byCompany.get(company) ?? { company, invested: 0n, buys: 0 };
     try { if (value !== undefined) h.invested += parseAmount(value); } catch { /* entries come from anywhere: count the buy, add nothing */ }
     h.buys += 1;
@@ -32,10 +32,14 @@ export const money = (v: bigint) => { const [whole, fraction = ''] = formatMicro
 // A stored value shown as money, or as stored when it does not parse.
 export const shown = (value: string) => { try { return money(parseAmount(value)); } catch { return value; } };
 
-export type Summary = { pill: 'Bought' | 'Ordered' | 'Looked up' | 'Nothing bought' | 'Error' | 'Working'; line: string; company: string | null };
+export type Summary = { pill: 'Bought' | 'Ordered' | 'Looked up' | 'Nothing bought' | 'Error' | 'Working' | 'Received'; line: string; company: string | null };
+
+// Where a buy ran: a UserOperation was sent on Sepolia, before Nest moved to Arc testnet.
+export const buyFailed = (pay: { userOperation?: string }) => `The buy failed on ${pay.userOperation ? 'Sepolia' : 'Arc testnet'}`;
 
 export function summarise(entry: Entry): Summary {
   if ('error' in entry) return { pill: 'Error', line: entry.error, company: null };
+  if ('received' in entry) return { pill: 'Received', line: 'Test funds on Arc testnet', company: null };
   if ('order' in entry) {
     const { order } = entry;
     if (order.error !== undefined) return { pill: 'Error', line: order.error, company: null };
@@ -47,7 +51,7 @@ export function summarise(entry: Entry): Summary {
   if (pay?.state === 'bought' && pay.confirmed === true) return { pill: 'Bought', line: `${company ?? entry.merchant} · ${pay.value !== undefined ? `${shown(pay.value)} invested` : 'bought'}`, company };
   if (pay?.error?.startsWith('Nothing bought')) return { pill: 'Nothing bought', line: pay.error, company };
   if (pay?.error !== undefined) return { pill: 'Error', line: pay.error, company };
-  if (pay?.state === 'bought') return { pill: 'Error', line: 'The buy failed on Sepolia', company };
+  if (pay?.state === 'bought') return { pill: 'Error', line: buyFailed(pay), company };
   if (pay) return { pill: 'Working', line: 'Buying…', company };
   if (lookup?.state === 'done') return { pill: 'Looked up', line: `${lookup.operator ?? 'Unknown'} · ${lookup.listedParent ?? 'not listed'}`, company };
   if (lookup?.error !== undefined) return { pill: 'Nothing bought', line: lookup.error, company };

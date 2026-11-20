@@ -8,11 +8,11 @@ const order = (extra: object, rest: object = {}) => ({ at: 1, merchant: 'AirPods
   order: { state: 'paying', productId: 'p', title: 'AirPods 4', amount: '116810000', priceAed: '429', source: 'recorded', ...extra }, ...rest }) as unknown as Entry;
 const bought = { state: 'bought', confirmed: true, value: '4', transaction: TX };
 const listed = { state: 'done', operator: 'Careem', listedParent: 'Uber', fee: '0.01' };
-const ASKED = 'Invest 4.00 USD₮0 into Careem';
+const ASKED = 'Invest 4.00 USDC into Careem';
 
 describe('askLine and shareLine: what Confirm will do, before it is tapped', () => {
   it('asks with the amount the share invests', () => {
-    expect(askLine('Careem', 4_000_000n)).toBe('Invest 4.00 USD₮0 into Careem?');
+    expect(askLine('Careem', 4_000_000n)).toBe('Invest 4.00 USDC into Careem?');
     expect(askLine('Careem', null)).toBe('Note this payment at Careem?');
   });
 
@@ -51,6 +51,9 @@ describe('ring: the confirmed message while the payment runs, and how it ends', 
     expect(ring(decision({ lookup: listed, pay: { state: 'sending', value: '4', error: 'PAYMASTER_ERROR' } }), ASKED))
       .toEqual({ state: 'failed', text: ASKED, reason: 'PAYMASTER_ERROR', retry: 'buy' });
     expect(ring(decision({ company: 'Apple', pay: { ...bought, confirmed: false } }), ASKED))
+      .toEqual({ state: 'failed', text: ASKED, reason: 'The buy failed on Arc testnet', retry: 'buy' });
+    // A Sepolia buy from before the move to Arc (sent as a UserOperation) still names Sepolia.
+    expect(ring(decision({ company: 'Apple', pay: { ...bought, userOperation: '0xop', confirmed: false } }), ASKED))
       .toEqual({ state: 'failed', text: ASKED, reason: 'The buy failed on Sepolia', retry: 'buy' });
   });
 

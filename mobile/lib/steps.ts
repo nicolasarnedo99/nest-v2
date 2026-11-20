@@ -1,7 +1,8 @@
 // Where an entry is in its run: decide on the phone, look up the merchant (only when the model said none), then buy.
 // Drives the step bar in the entry sheet, so you can see which step the agent is on while it works.
 import { parseAmount } from '../../server/money';
-import { money, shown } from './holdings';
+import { formatUnits } from 'viem';
+import { buyFailed, money, shown } from './holdings';
 import { investedIn, showExplanation } from './bought';
 import type { Entry, InvestTarget, Order, Pay, WouldPay } from './log';
 
@@ -11,6 +12,7 @@ export type Steps = { decide: StepState; lookup: StepState; buy: StepState };
 export function steps(entry: Entry): Steps {
   if ('order' in entry) return { decide: 'skipped', lookup: 'skipped', buy: entry.order.error !== undefined ? 'failed' : entry.order.state === 'done' ? 'done' : 'active' };
   if ('error' in entry) return { decide: 'failed', lookup: 'skipped', buy: 'skipped' };
+  if ('received' in entry) return { decide: 'done', lookup: 'skipped', buy: 'skipped' };
   const { lookup, pay } = entry;
   const lookupState: StepState = entry.company !== null ? 'skipped'
     : !lookup ? (pay ? 'skipped' : 'active')
@@ -26,7 +28,7 @@ export function steps(entry: Entry): Steps {
 }
 
 // The x402 exchange of an order, from what the entry recorded: the 402 the seller sent, the signature on this phone, the settlement.
-// Then the invest after it, a gasless buy, when the entry recorded its target (older entries did not).
+// Then the invest after it, a buy paying its own gas in USDC, when the entry recorded its target (older entries did not).
 export type PayStep = { key: 'asked' | 'signed' | 'settled' | 'invested'; state: StepState; text: string; transaction?: string };
 // What the Chat sheet and the entry sheet show for an order: the order and, once it settles, its invest.
 export type Paying = { order: Order; invest?: InvestTarget; pay?: Pay };
@@ -60,13 +62,17 @@ function investStep(order: Order, { company, reason, of }: InvestTarget, pay?: P
   try { if (pay?.value !== undefined) value = `${money(parseAmount(pay.value))} `; } catch { /* an unreadable amount is left out */ }
   const step = (state: StepState, text: string): PayStep => ({ key: 'invested', state, text, ...(pay?.transaction ? { transaction: pay.transaction } : {}) });
   if (order.error !== undefined) return step('skipped', `Invest in ${target} · not run, the order did not settle`);
-  if (order.state !== 'done') return step('pending', `Invest in ${target} · gasless buy`);
+  if (order.state !== 'done') return step('pending', `Invest in ${target}`);
   if (!pay) return step('active', `Investing in ${target}…`);
   if (pay.error?.startsWith('Nothing bought')) return step('skipped', pay.error);
   if (pay.error !== undefined) return step('failed', `Invest in ${target} failed: ${pay.error}`);
-  if (pay.state === 'bought') return pay.confirmed ? step('done', `Invested ${value}in ${target} · gasless buy`) : step('failed', `Invest in ${target} failed on Sepolia`);
-  return step('active', `Investing ${value}in ${target} · gasless buy…`);
+  if (pay.state === 'bought') return pay.confirmed ? step('done', [`Invested ${value}in ${target}`, gasNote(pay, 'gasless buy')].filter(Boolean).join(' · '))
+    : step('failed', `Invest in ${target} failed on ${pay.userOperation ? 'Sepolia' : 'Arc testnet'}`);
+  return step('active', `Investing ${value}in ${target}…`);
 }
+
+// What a buy paid for gas: on Arc the wallet pays it in USDC (18 decimals); a Sepolia buy (a UserOperation) was sponsored.
+export const gasNote = (pay: Pay, sponsored: string) => pay.gas ? `Gas ${Number(formatUnits(BigInt(pay.gas), 18)).toFixed(4)} USDC` : pay.userOperation ? sponsored : '';
 
 // What Bitrefill's own invoice would ask, as recorded by the mirror. Never paid.
 export const wouldPayLine = (w: WouldPay) => `On ${NETWORKS[w.network] ?? w.network} this would be paid to ${w.seller} (${short(w.payTo)}) in USD₮0`;
@@ -78,6 +84,7 @@ type Decided = Exclude<Entry, { order: Order }>;
 
 export function timeline(entry: Decided): TimelineStep[] {
   if ('error' in entry) return [{ key: 'decide', state: 'failed', title: entry.error, detail: entry.model }];
+  if ('received' in entry) return [{ key: 'decide', state: 'done', title: entry.merchant, detail: 'Test funds on Arc testnet' }];
   const at = steps(entry);
   const { lookup, category, pay } = entry;
   const tx = (transaction?: string) => (transaction ? { transaction } : {});
@@ -106,12 +113,12 @@ export function timeline(entry: Decided): TimelineStep[] {
   if (pay?.error !== undefined) out.push(pay.error.startsWith('Nothing bought') ? { key: 'buy', state: 'skipped', title: pay.error, detail: '' }
     : { key: 'buy', state: 'failed', title: company ? `Buying ${company} failed` : 'The buy failed', detail: pay.error });
   else if (pay?.state === 'bought') out.push(pay.confirmed === false
-    ? { key: 'buy', state: 'failed', title: 'The buy failed on Sepolia', detail: `${company ?? entry.merchant} · reverted`, ...tx(pay.transaction) }
-    : { key: 'buy', state: 'done', title: `Bought ${of}`, detail: 'signed on this phone · gas paid by the paymaster', ...tx(pay.transaction) });
+    ? { key: 'buy', state: 'failed', title: buyFailed(pay), detail: `${company ?? entry.merchant} · reverted`, ...tx(pay.transaction) }
+    : { key: 'buy', state: 'done', title: `Bought ${of}`, detail: ['signed on this phone', gasNote(pay, 'gas paid by the paymaster')].filter(Boolean).join(' · '), ...tx(pay.transaction) });
   else if (pay) out.push({ key: 'buy', state: 'active', title: `Buying ${of}`, detail: WAITING[pay.state] });
   else if (at.buy === 'active') out.push({ key: 'buy', state: 'active', title: company ? `Buying ${company}` : 'Buying', detail: 'about to sign on this phone' });
   else if (at.buy === 'pending') out.push({ key: 'buy', state: 'pending', title: 'Buy', detail: '' });
   return out;
 }
 
-const WAITING = { signing: 'signing on this phone', sending: 'sending, gas paid by the paymaster', mining: 'waiting for Sepolia to include it', bought: '' } as const;
+const WAITING = { signing: 'signing on this phone', sending: 'sending, gas paid in USDC', mining: 'waiting for Arc testnet to include it', bought: '' } as const;

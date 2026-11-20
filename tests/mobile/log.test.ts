@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIMIT, parseLog, record, unsettledBuy, type Entry } from '../../mobile/lib/log.js';
+import { LIMIT, parseLog, receivedEntry, record, unsettledBuy, type Entry } from '../../mobile/lib/log.js';
 
 const decision = (at: number, extra: Partial<Entry> = {}): Entry =>
   ({ at, merchant: 'APPLE.COM/BILL', amount: '4.99 EUR', company: 'Apple', explanation: 'Apple billing', seconds: 1.2, model: 'Qwen3 1.7B, fine-tuned', ...extra }) as Entry;
@@ -44,10 +44,19 @@ describe('parseLog: a record, never a control', () => {
     expect(parseLog('{"a":1}').problem).toMatch(/unreadable/i);
   });
 
-  it('turns a payment stored mid-flight into an interrupted warning, with the UserOperation if known', () => {
-    const { entries } = parseLog(JSON.stringify([decision(1, { pay: { state: 'sending' } }), decision(2, { pay: { state: 'mining', userOperation: '0xop' } })]));
-    expect((entries[0] as any).pay.error).toBe('Interrupted while sending, a buy may have been sent, check Etherscan');
-    expect((entries[1] as any).pay.error).toBe('Interrupted while mining, a buy may have been sent, check Etherscan (UserOperation 0xop)');
+  it('turns a payment stored mid-flight into an interrupted warning, with the transaction or UserOperation if known', () => {
+    const { entries } = parseLog(JSON.stringify([decision(1, { pay: { state: 'sending' } }), decision(2, { pay: { state: 'mining', userOperation: '0xop' } }),
+      decision(3, { pay: { state: 'mining', transaction: '0xtx' } })]));
+    expect((entries[0] as any).pay.error).toBe('Interrupted while sending, a buy may have been sent, check the explorer');
+    expect((entries[1] as any).pay.error).toBe('Interrupted while mining, a buy may have been sent, check the explorer (UserOperation 0xop)');
+    expect((entries[2] as any).pay.error).toBe('Interrupted while mining, a buy may have been sent, check the explorer (transaction 0xtx)');
+  });
+
+  it('keeps the gas a buy paid in USDC wei, and drops a gas value that is not digits', () => {
+    const [kept, odd] = parseLog(JSON.stringify([decision(1, { pay: { state: 'bought', transaction: '0x1', confirmed: true, gas: '2400000000000000' } }),
+      decision(2, { pay: { state: 'bought', transaction: '0x2', confirmed: true, gas: '0.0024' } as never })])).entries as any[];
+    expect(kept.pay.gas).toBe('2400000000000000');
+    expect(odd.pay).toEqual({ state: 'bought', transaction: '0x2', confirmed: true });
   });
 
   it('drops malformed entries, keeps the good ones and says how many were dropped', () => {
@@ -239,21 +248,23 @@ describe('the invest after an order', () => {
 
   it('turns a buy stored mid-flight into an interrupted warning, without touching the order', () => {
     const { entries } = parseLog(JSON.stringify([entry({ invest, pay: { state: 'mining', value: '1', userOperation: '0xop' } })]));
-    expect((entries[0] as any).pay.error).toBe('Interrupted while mining, a buy may have been sent, check Etherscan (UserOperation 0xop)');
+    expect((entries[0] as any).pay.error).toBe('Interrupted while mining, a buy may have been sent, check the explorer (UserOperation 0xop)');
     expect((entries[0] as any).order).toEqual(order);
   });
 
-  // A relaunch mid-mining leaves the buy unknown; only one with a UserOperation can be checked with the bundler afterwards.
-  it('names the UserOperation of a buy cut off by a relaunch, and nothing else', () => {
+  // A relaunch mid-mining leaves the buy unknown; only one whose transaction hash was kept can be checked on Arc afterwards.
+  // A Sepolia UserOperation from before the move to Arc cannot, so its interrupted warning stays.
+  it('names the transaction of a buy cut off by a relaunch, and nothing else', () => {
     const { entries } = parseLog(JSON.stringify([
-      entry({ invest, pay: { state: 'mining', value: '1', userOperation: '0xop' } }),
-      decision(2, { pay: { state: 'mining', userOperation: '0xdec' } }),
+      entry({ invest, pay: { state: 'mining', value: '1', transaction: '0xop' } }),
+      decision(2, { pay: { state: 'mining', transaction: '0xdec' } }),
       decision(3, { pay: { state: 'sending' } }),
-      decision(4, { pay: { state: 'bought', value: '1', transaction: '0xcc', userOperation: '0xdone', confirmed: true } }),
-      decision(5, { pay: { state: 'mining', userOperation: '0xfailed', error: 'Sent as UserOperation 0xfailed, but not mined after two minutes' } }),
+      decision(4, { pay: { state: 'bought', value: '1', transaction: '0xcc', confirmed: true } }),
+      decision(5, { pay: { state: 'mining', transaction: '0xfailed', error: 'Sent as transaction 0xfailed, but not included after a minute' } }),
+      decision(6, { pay: { state: 'mining', userOperation: '0xsepolia' } }),
       entry(),
     ]));
-    expect(entries.map(unsettledBuy)).toEqual(['0xop', '0xdec', null, null, null, null]);
+    expect(entries.map(unsettledBuy)).toEqual(['0xop', '0xdec', null, null, null, null, null]);
   });
 
   it.each([
@@ -307,5 +318,24 @@ describe('category leader on a decision', () => {
   it('drops an entry whose category has the wrong shape', () => {
     const bad = { ...decision(1, { company: null }), category: { name: 'Coffee', leader: 7, score: 0.5 } };
     expect(parseLog(JSON.stringify([bad, decision(2)])).entries.map(e => e.at)).toEqual([2]);
+  });
+});
+
+describe('receivedEntry: test funds arriving while Nest is open', () => {
+  it('logs a rise over the last read balance, in USDC', () => {
+    expect(receivedEntry(1_000_000n, 11_000_000n, 7)).toEqual({ at: 7, merchant: 'Received 10.00 USDC', model: 'Arc testnet balance', received: '10' });
+  });
+
+  // The first read of a run has nothing to compare with, and a buy or fee lowers the balance: neither is money received.
+  it('logs nothing on the first read, an equal balance or a fall', () => {
+    expect(receivedEntry(undefined, 5_000_000n, 7)).toBeNull();
+    expect(receivedEntry(5_000_000n, 5_000_000n, 7)).toBeNull();
+    expect(receivedEntry(5_000_000n, 4_000_000n, 7)).toBeNull();
+  });
+
+  it('survives the log, and a received amount that does not parse drops the entry', () => {
+    const entry = receivedEntry(0n, 250_000n, 7)!;
+    expect(parseLog(JSON.stringify([entry])).entries).toEqual([entry]);
+    expect(parseLog(JSON.stringify([{ ...entry, received: 'lots' }])).entries).toEqual([]);
   });
 });

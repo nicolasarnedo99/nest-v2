@@ -60,7 +60,8 @@ describe('summarise', () => {
     expect(summarise(decision({ company: 'Apple', pay: { state: 'signing', error: none } }))).toEqual({ pill: 'Nothing bought', line: none, company: 'Apple' });
   });
   it('calls a bought but unconfirmed buy a failure, not progress', () => {
-    expect(summarise(decision({ company: 'Apple', pay: { state: 'bought', confirmed: false } }))).toEqual({ pill: 'Error', line: 'The buy failed on Sepolia', company: 'Apple' });
+    expect(summarise(decision({ company: 'Apple', pay: { state: 'bought', confirmed: false } }))).toEqual({ pill: 'Error', line: 'The buy failed on Arc testnet', company: 'Apple' });
+    expect(summarise(decision({ company: 'Apple', pay: { state: 'bought', confirmed: false, userOperation: '0xop' } })).line).toBe('The buy failed on Sepolia');
   });
   it('falls back to the merchant when a confirmed buy has no company', () => {
     expect(summarise(decision({ merchant: 'GITHUB', pay: { state: 'bought', value: '0.45', confirmed: true } })).line).toBe('GITHUB · 0.45 invested');
@@ -128,5 +129,13 @@ describe('boughtCompany', () => {
     expect(boughtCompany(decision({ company: 'Apple', pay: { state: 'signing', error: 'Nothing bought: investing is set to 0%' } }))).toBeNull();
     expect(boughtCompany({ at: 2, merchant: 'Apple AirPods 4', model: 'm', order: shopOrder } as Entry)).toBeNull();
     expect(boughtCompany({ at: 3, merchant: 'X', model: 'm', error: 'bad' } as Entry)).toBeNull();
+  });
+});
+
+describe('test funds received', () => {
+  it('read as Received, never as a buy or an investment', () => {
+    const entry = { at: 1, merchant: 'Received 10.00 USDC', model: 'Arc testnet balance', received: '10' } as Entry;
+    expect(summarise(entry)).toEqual({ pill: 'Received', line: 'Test funds on Arc testnet', company: null });
+    expect(holdings([entry])).toEqual([]);
   });
 });

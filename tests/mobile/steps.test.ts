@@ -89,14 +89,17 @@ describe('paySteps: the invest after an order', () => {
   it('comes after settled, and names the company and why: owner or category leader', () => {
     expect(paySteps(shop(), owner).map(step => step.key)).toEqual(['asked', 'signed', 'settled', 'invested']);
     expect(invest(shop())).toEqual({ key: 'invested', state: 'active', text: 'Investing in Amazon (owner of Amazon.ae)…' });
-    expect(invest(shop(), owner, { state: 'mining', value: '1' })).toEqual({ key: 'invested', state: 'active', text: 'Investing 1.00 in Amazon (owner of Amazon.ae) · gasless buy…' });
+    expect(invest(shop(), owner, { state: 'mining', value: '1' })).toEqual({ key: 'invested', state: 'active', text: 'Investing 1.00 in Amazon (owner of Amazon.ae)…' });
     expect(invest(shop(), leader, { state: 'bought', value: '0.5', transaction: BUY, confirmed: true }))
-      .toEqual({ key: 'invested', state: 'done', text: 'Invested 0.50 in Apple (leader of Phones and computers) · gasless buy', transaction: BUY });
+      .toEqual({ key: 'invested', state: 'done', text: 'Invested 0.50 in Apple (leader of Phones and computers)', transaction: BUY });
   });
 
   it('names the company once when the brand is the company', () => {
     const apple = { company: 'Apple', reason: 'owner', of: 'Apple' } as const;
-    expect(invest(shop(), apple, { state: 'bought', value: '1', transaction: BUY, confirmed: true }).text).toBe('Invested 1.00 in Apple · gasless buy');
+    expect(invest(shop(), apple, { state: 'bought', value: '1', transaction: BUY, confirmed: true }).text).toBe('Invested 1.00 in Apple');
+    // On Arc the wallet pays its own gas in USDC; a Sepolia buy (a UserOperation) was gasless.
+    expect(invest(shop(), apple, { state: 'bought', value: '1', transaction: BUY, confirmed: true, gas: '2413000000000000' }).text).toBe('Invested 1.00 in Apple · Gas 0.0024 USDC');
+    expect(invest(shop(), apple, { state: 'bought', value: '1', transaction: BUY, confirmed: true, userOperation: '0xop' }).text).toBe('Invested 1.00 in Apple · gasless buy');
   });
 
   it('waits for the order, and is skipped when the order fails', () => {
@@ -110,7 +113,7 @@ describe('paySteps: the invest after an order', () => {
     expect(invest(shop(), owner, { state: 'sending', value: '1', error: 'bundler down' }))
       .toEqual({ key: 'invested', state: 'failed', text: 'Invest in Amazon (owner of Amazon.ae) failed: bundler down' });
     expect(invest(shop(), owner, { state: 'bought', value: '1', transaction: BUY, confirmed: false }))
-      .toEqual({ key: 'invested', state: 'failed', text: 'Invest in Amazon (owner of Amazon.ae) failed on Sepolia', transaction: BUY });
+      .toEqual({ key: 'invested', state: 'failed', text: 'Invest in Amazon (owner of Amazon.ae) failed on Arc testnet', transaction: BUY });
   });
 });
 
@@ -132,7 +135,9 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
     const [decide, buy] = t({ company: 'Starbucks', seconds: 0.31, pay: bought });
     expect(t({ company: 'Starbucks', pay: bought })).toHaveLength(2);
     expect(decide).toEqual({ key: 'decide', state: 'done', title: 'Starbucks', detail: '“x” · 0.31 s · Qwen3 1.7B, fine-tuned' });
-    expect(buy).toEqual({ key: 'buy', state: 'done', title: 'Bought 4.00 of Starbucks', detail: 'signed on this phone · gas paid by the paymaster', transaction: TX });
+    expect(buy).toEqual({ key: 'buy', state: 'done', title: 'Bought 4.00 of Starbucks', detail: 'signed on this phone', transaction: TX });
+    expect(t({ company: 'Starbucks', pay: { ...bought, gas: '2413000000000000' } })[1]!.detail).toBe('signed on this phone · Gas 0.0024 USDC');
+    expect(t({ company: 'Starbucks', pay: { ...bought, userOperation: '0xop' } })[1]!.detail).toBe('signed on this phone · gas paid by the paymaster');
   });
 
   it('a brand-table placement says why it bought and where it was matched, with no model quote', () => {
@@ -172,7 +177,7 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
     expect(t({}).map(step => [step.key, step.state])).toEqual([['decide', 'done'], ['lookup', 'active'], ['buy', 'pending']]);
     expect(t({ lookup: { state: 'paying' } })[1]!.title).toBe('Paying the lookup · 0.01 USD₮0');
     expect(t({ company: 'Apple' })[1]).toEqual({ key: 'buy', state: 'active', title: 'Buying Apple', detail: 'about to sign on this phone' });
-    expect(t({ company: 'Apple', pay: { state: 'mining', value: '4' } })[1]).toEqual({ key: 'buy', state: 'active', title: 'Buying 4.00 of Apple', detail: 'waiting for Sepolia to include it' });
+    expect(t({ company: 'Apple', pay: { state: 'mining', value: '4' } })[1]).toEqual({ key: 'buy', state: 'active', title: 'Buying 4.00 of Apple', detail: 'waiting for Arc testnet to include it' });
   });
 
   it('a failed lookup shows its reason and hides the buy that never ran', () => {
@@ -184,14 +189,20 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
     expect(t({ lookup: { state: 'paying', error: 'Not looked up: nothing to invest' } })[1]!.state).toBe('skipped');
   });
 
-  it('says honestly when nothing was bought, the buy failed, or Sepolia reverted it', () => {
+  it('says honestly when nothing was bought, the buy failed, or the chain reverted it', () => {
     const owner = { lookup: { state: 'done', operator: 'X', listedParent: null, fee: '0.01' } };
     expect(t({ ...owner, pay: { state: 'signing', error: 'Nothing bought: not a listed company' } }).at(-1)).toEqual(
       { key: 'buy', state: 'skipped', title: 'Nothing bought: not a listed company', detail: '' });
     expect(t({ company: 'Apple', pay: { state: 'sending', error: 'PAYMASTER_ERROR' } }).at(-1)).toEqual(
       { key: 'buy', state: 'failed', title: 'Buying Apple failed', detail: 'PAYMASTER_ERROR' });
     expect(t({ company: 'Apple', pay: { ...bought, confirmed: false } }).at(-1)).toEqual(
-      { key: 'buy', state: 'failed', title: 'The buy failed on Sepolia', detail: 'Apple · reverted', transaction: TX });
+      { key: 'buy', state: 'failed', title: 'The buy failed on Arc testnet', detail: 'Apple · reverted', transaction: TX });
+    expect(t({ company: 'Apple', pay: { ...bought, userOperation: '0xop', confirmed: false } }).at(-1)!.title).toBe('The buy failed on Sepolia');
+  });
+
+  it('test funds received are one done step, naming the network', () => {
+    expect(timeline({ at: 1, merchant: 'Received 10.00 USDC', model: 'Arc testnet balance', received: '10' } as Parameters<typeof timeline>[0])).toEqual([
+      { key: 'decide', state: 'done', title: 'Received 10.00 USDC', detail: 'Test funds on Arc testnet' }]);
   });
 
   it('a model that failed is one failed step', () => {

@@ -1,11 +1,13 @@
 // The activity log: what the results list showed, kept so it survives closing the
 // app. It is a record, not a control: nothing here decides or blocks a payment.
-import { parseAmount } from '../../server/money';
+import { formatMicro, parseAmount } from '../../server/money';
+import { money } from './holdings';
 import type { Placement } from './merchant';
 
 // `source` is where the lookup's answer came from ("demo data"); entries saved before it was recorded have none.
 export type Lookup = { state: 'paying' | 'done'; operator?: string | null; listedParent?: string | null; fee?: string; transaction?: string; error?: string; agent?: string; source?: string };
-export type Pay = { state: 'signing' | 'sending' | 'mining' | 'bought'; value?: string; transaction?: string; userOperation?: string; confirmed?: boolean; error?: string };
+// `userOperation` marks a buy sent on Sepolia before Nest moved to Arc; `gas` is what an Arc buy paid for gas, in USDC wei (18 decimals) as digits.
+export type Pay = { state: 'signing' | 'sending' | 'mining' | 'bought'; value?: string; transaction?: string; userOperation?: string; confirmed?: boolean; gas?: string; error?: string };
 // `model` is the label of the model that decided; entries saved before the model choice carry `tuned` instead.
 // A demo shop order, or a Bitrefill item bought from the Sepolia mirror (`seller: 'bitrefill'`). `amount` is micro-units of USD₮0 as digits.
 // `payTo`, `scheme` and `network` are the checked 402 terms and `signed` marks the signature, so the sheet can show the exchange; older entries have none.
@@ -16,8 +18,10 @@ export type Order = { state: 'paying' | 'done'; productId: string; title: string
 export type WouldPay = { seller: string; scheme: string; network: string; asset: string; payTo: string; amount: string };
 // `placement` is the step mobile/lib/merchant.ts ended on; entries the 2B decided (before the brand table) have none.
 // An order's entry also carries the invest after it: the company and why (`owner of` a brand or `leader of` a category), then the buy. Older entries have neither.
+// `received` is USDC that arrived in the wallet while Nest was open (test funds), as a decimal string.
 export type Entry = { at: number; merchant: string; amount?: string; model: string } &
-  ({ company: string | null; explanation: string; seconds: number; pay?: Pay; lookup?: Lookup; category?: CategoryPick; placement?: Placement['step'] } | { error: string } | { order: Order; invest?: InvestTarget; pay?: Pay });
+  ({ company: string | null; explanation: string; seconds: number; pay?: Pay; lookup?: Lookup; category?: CategoryPick; placement?: Placement['step'] } | { error: string } | { order: Order; invest?: InvestTarget; pay?: Pay }
+    | { received: string });
 export type InvestTarget = { company: string; reason: 'owner' | 'leader'; of: string };
 // The listed leader of the merchant's category, matched on the phone when no listed owner was found.
 export type CategoryPick = { name: string; leader: string; score: number };
@@ -79,6 +83,7 @@ function clean(raw: unknown): Entry | null {
   if (model === null) return null;
   const base = { at: r.at, merchant: r.merchant, ...(r.amount !== undefined ? { amount: r.amount } : {}), model };
   if (typeof r.error === 'string') return { ...base, error: r.error };
+  if (r.received !== undefined) return validAmount(r.received) ? { ...base, received: r.received } : null;
   if (r.order !== undefined) {
     const order = cleanOrder(r.order);
     const v = r.invest;
@@ -103,19 +108,29 @@ function clean(raw: unknown): Entry | null {
 function cleanPay(p: any): Pay | null {
   if (!p || typeof p !== 'object' || !STATES.includes(p.state) || !optional(p.transaction, 'string') || !optional(p.userOperation, 'string') || !optional(p.confirmed, 'boolean') || !optional(p.error, 'string')) return null;
   // A buy that was neither finished nor failed may still have landed, so it is never shown as pending.
-  const interrupted = p.state !== 'bought' && p.error === undefined
-    ? `Interrupted while ${p.state}, a buy may have been sent, check Etherscan${p.userOperation ? ` (UserOperation ${p.userOperation})` : ''}` : p.error;
+  const sent = p.transaction ? ` (transaction ${p.transaction})` : p.userOperation ? ` (UserOperation ${p.userOperation})` : '';
+  const interrupted = p.state !== 'bought' && p.error === undefined ? `Interrupted while ${p.state}, a buy may have been sent, check the explorer${sent}` : p.error;
   return { state: p.state, ...(validAmount(p.value) ? { value: p.value } : {}),
     ...(p.transaction !== undefined ? { transaction: p.transaction } : {}),
     ...(p.userOperation !== undefined ? { userOperation: p.userOperation } : {}),
-    ...(p.confirmed !== undefined ? { confirmed: p.confirmed } : {}), ...(interrupted !== undefined ? { error: interrupted } : {}) };
+    ...(p.confirmed !== undefined ? { confirmed: p.confirmed } : {}), ...(typeof p.gas === 'string' && /^\d+$/.test(p.gas) ? { gas: p.gas } : {}), // display only
+    ...(interrupted !== undefined ? { error: interrupted } : {}) };
 }
 
 // A missing file is an empty log. A corrupt one is also empty, but says so in `problem`.
-// The UserOperation of a buy that a relaunch cut off mid-flight (see cleanPay), so it can be checked once with the bundler.
+// The transaction of a buy that a relaunch cut off mid-flight (see cleanPay), so its receipt can be asked for once on Arc.
+// A Sepolia UserOperation (before the move to Arc) has no Arc receipt, so it is not named.
 export function unsettledBuy(entry: Entry): string | null {
   const pay = 'pay' in entry ? entry.pay : undefined;
-  return pay?.userOperation && pay.state !== 'bought' && pay.error?.startsWith('Interrupted') ? pay.userOperation : null;
+  return pay?.transaction && pay.state !== 'bought' && pay.error?.startsWith('Interrupted') ? pay.transaction : null;
+}
+
+// USDC that arrived since the last balance read (6 decimals), as an activity entry. The first read of a run compares with
+// nothing, and a fall is a buy or a fee: neither is money received.
+export function receivedEntry(previous: bigint | undefined, next: bigint, at: number): Entry | null {
+  if (previous === undefined || next <= previous) return null;
+  const rise = next - previous;
+  return { at, merchant: `Received ${money(rise)} USDC`, model: 'Arc testnet balance', received: formatMicro(rise) };
 }
 
 export function parseLog(text: string | null): { entries: Entry[]; problem?: string } {
