@@ -55,7 +55,7 @@ The page lets you send a simulated card event and watch it be classified and, wh
 
 `mobile/` is the same idea as an iPhone app: the model runs on the phone through QVAC, the wallet is a WDK account in the app, and a purchase is a sponsored transaction. The wallet is an EIP-7702 account, so it holds no ETH. Candide's public Sepolia bundler and paymaster pay the gas, and the app sends `buy` to the seller contract itself. It does not need the Mac, the server or Tailscale. The phone enforces the same 0.10 minimum buy and 0.01 fee limit before it signs, with no daily cap.
 
-The app's display name is Nest. The bundle id is still `dev.nicolasarnedo.turtle`.
+The app's display name is Nest. The bundle id is `dev.nicolasarnedo.nest2`, so it installs next to v1 (`dev.nicolasarnedo.turtle`); its mark is blue to tell the two apart.
 
 It needs a physical iPhone: QVAC does not run in the iOS simulator. Tested on an iPhone 17e with iOS 27.
 

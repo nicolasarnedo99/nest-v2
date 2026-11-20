@@ -6,7 +6,7 @@ import { logoFor } from '../lib/logos';
 const PETALS = [0, 45, 90, 135, 180, 225, 270, 315];
 
 // assets/mark.svg drawn in code: eight curved strokes turned around the centre.
-export function NestMark({ size, tint = color.text }: { size: number; tint?: string }) {
+export function NestMark({ size, tint = color.brand }: { size: number; tint?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" fill="none" stroke={tint} strokeWidth={5} strokeLinecap="round">
       {PETALS.map(angle => <G key={angle} transform={`rotate(${angle} 50 50)`}><Path d="M72 50 C80 52 84 70 75.7 80.6" /></G>)}

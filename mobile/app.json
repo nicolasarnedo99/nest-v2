@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "dev.nicolasarnedo.turtle",
+      "bundleIdentifier": "dev.nicolasarnedo.nest2",
       "appleTeamId": "DTT44L2ZZH"
     },
     "plugins": [
