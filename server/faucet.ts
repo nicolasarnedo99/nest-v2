@@ -22,12 +22,14 @@ export type FaucetOptions = {
   // Shared with every other sender of the same key, so nonces never collide.
   exclusive?: <T>(task: () => Promise<T>) => Promise<T>;
   now?: () => number; perHour?: number;
+  amount?: bigint; // 6-decimal units, whole tokens only: FAUCET_AMOUNT (100) for v1's test USD₮0, 5 USDC for v2 on Arc
 };
 
 export function createFaucetApp(options: FaucetOptions) {
   const app = express();
   const now = options.now ?? Date.now;
   const perHour = options.perHour ?? 20;
+  const amount = options.amount ?? FAUCET_AMOUNT;
   const exclusive = options.exclusive ?? serial();
   const lastMint = new Map<string, number>(); // lowercased address → time of its mint
   let recent: number[] = []; // times of mints in the last hour, failed ones included (they may have spent gas)
@@ -48,8 +50,8 @@ export function createFaucetApp(options: FaucetOptions) {
     lastMint.set(key, time);
     recent.push(time);
     try {
-      const transaction = await exclusive(() => options.mint(address, FAUCET_AMOUNT));
-      response.json({ amount: '100', transaction });
+      const transaction = await exclusive(() => options.mint(address, amount));
+      response.json({ amount: (amount / 1_000_000n).toString(), transaction });
     } catch (error) {
       // shortcut: a receipt timeout frees the address though the mint may still land, so a retry can mint twice (test token only); upgrade by tracking the pending tx hash.
       lastMint.delete(key);

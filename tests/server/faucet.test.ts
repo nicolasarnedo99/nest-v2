@@ -23,6 +23,13 @@ async function start(options: Partial<FaucetOptions> = {}) {
 }
 
 describe('POST /faucet', () => {
+  // Nest v2 on Arc: the same faucet sends 5 USDC from morty's supply instead of minting 100 test USD₮0.
+  it('sends the configured amount, and answers it in whole tokens', async () => {
+    const { calls, post } = await start({ amount: 5_000_000n });
+    const response = await post({ address: A });
+    expect(await response.json()).toEqual({ amount: '5', transaction: HASH });
+    expect(calls).toEqual([[A, 5_000_000n]]);
+  });
   it('mints exactly 100 test USD₮0 (6 decimals) once and answers the transaction', async () => {
     const { calls, post } = await start();
     const response = await post({ address: A });

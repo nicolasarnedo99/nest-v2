@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { createPublicClient, createWalletClient, http, parseAbi, publicActions, type Address, type Hex } from 'viem';
+import { createPublicClient, createWalletClient, defineChain, http, parseAbi, parseGwei, publicActions, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
 import { createBitrefill } from './bitrefill.js';
@@ -63,6 +63,18 @@ if (circleKey) {
     onOrdered: order => console.log(`Arc mirror order ${order.orderId} for ${order.slug} (${order.packageValue}) settled in ${order.transaction}`) }));
   v2.use(createShopApp({ ...arc, prices: prices(), secret: arcSecret,
     onOrdered: order => console.log(`Arc shop order ${order.orderId} for ${order.productId} settled in ${order.transaction}`) }));
+  // One-tap test funds for demos: 5 USDC from the relayer's supply on Arc (refilled by hand from faucet.circle.com), once per wallet a day.
+  const arcChain = defineChain({ id: 5042002, name: 'Arc Testnet', nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 }, rpcUrls: { default: { http: ['https://rpc.testnet.arc.io'] } } });
+  const arcRelayer = createWalletClient({ account: privateKeyToAccount(relayerKey), chain: arcChain, transport: http(undefined, { timeout: 20_000 }) }).extend(publicActions);
+  v2.use(createFaucetApp({ amount: 5_000_000n, perHour: 10, mint: async (to, amount) => {
+    // Native USDC has 18 decimals; the faucet counts in the ERC-20's 6. Arc drops a max fee under its 20 gwei floor, so set it.
+    const hash = await arcRelayer.sendTransaction({ to, value: amount * 10n ** 12n, maxFeePerGas: parseGwei('40'), maxPriorityFeePerGas: 0n });
+    const receipt = await arcRelayer.waitForTransactionReceipt({ hash, timeout: 30_000 });
+    if (receipt.status !== 'success') throw new Error(`Arc test funds reverted: ${hash}`);
+    console.log(`Arc faucet sent ${amount} to ${to} in ${hash}`);
+    return hash;
+  } }));
+  // Last in /arc: the lookup ends in a 404 catch-all.
   v2.use(createLookupApp({ ...arc, backend: tableBackend,
     onSettled: (merchant, transaction) => console.log(`Arc lookup ${JSON.stringify(merchant)} settled in ${transaction}`) }));
   app.use('/arc', v2); // before v1's lookup, whose 404 catch-all would answer /arc/* otherwise
