@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeFunctionData, encodeAbiParameters, keccak256, parseAbi, type Address, type Hex } from 'viem';
 import { orderIdFor, orderNonce, receiveAuthorization } from '../../server/authorization.js';
-import { buildOrder, buyCall, buyFees, onSeller } from '../../mobile/lib/order.js';
+import { buildOrder, buyCall, buyFees, onSeller, shortfall } from '../../mobile/lib/order.js';
 import config from '../../mobile/turtle.config.json';
 import { checkOrder } from '../../mobile/lib/pay.js';
 
@@ -46,6 +46,18 @@ describe('buildOrder: the phone builds the order the Mac used to build', () => {
   it('gives one card tap one order id, so it can only buy once', () => {
     expect(built().order.orderId).toBe(built().order.orderId);
     expect(buildOrder({ chain, buyer, company: 3, eventId: 'phone-1-3', value: 500000n, nowSeconds: now }).order.orderId).not.toBe(built().order.orderId);
+  });
+});
+
+// Seen on the phone, 21 Nov 2026: a 9.66 USDC buy from a 5 USDC wallet failed with the raw "transfer amount exceeds balance".
+describe('shortfall: say plainly when the wallet cannot pay a buy and its gas', () => {
+  const GAS = 40_000_000_000n * 200_000n; // 40 gwei × 200k gas = 0.008 USDC (18 decimals on Arc)
+  it('refuses before signing when the balance is under the buy plus its most gas', () => {
+    expect(shortfall(5_000_000n, 9_660_000n, GAS)).toBe('Not enough USDC: this buy needs 9.66 plus gas, the wallet has 5.00. Add test funds in Portfolio. Nothing was bought');
+    expect(shortfall(9_660_000n, 9_660_000n, GAS)).toMatch(/^Not enough USDC/); // the exact amount leaves nothing for gas
+  });
+  it('lets the buy through when buy and gas fit', () => {
+    expect(shortfall(9_668_000n, 9_660_000n, GAS)).toBeNull();
   });
 });
 

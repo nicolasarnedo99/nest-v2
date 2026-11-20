@@ -22,7 +22,7 @@ import brandsEmbAsset from './assets/brands.emb';
 import config from './turtle.config.json';
 import { File, Paths } from 'expo-file-system';
 import { checkOrder } from './lib/pay';
-import { buildOrder, buyCall, buyFees, onSeller } from './lib/order';
+import { BUY_GAS_LIMIT, buildOrder, buyCall, buyFees, onSeller, shortfall } from './lib/order';
 import { brandIndex, explain, placeMerchant, type BrandIndex, type BrandTable } from './lib/merchant';
 import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget';
 import { parseLog, receivedEntry, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
@@ -334,6 +334,9 @@ export default function App() {
       checkOrder(typed, { buyer, value: amount, chain: config.chain, nowSeconds });
       // Read before anything is counted or signed, so an unreachable Arc fails the buy cleanly.
       const fees = buyFees((await retryBusy(() => arcClient.getBlock())).baseFeePerGas ?? 0n);
+      const balance = await retryBusy(() => arcClient.readContract({ address: config.chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [buyer as `0x${string}`] }));
+      const short = shortfall(balance, amount, BigInt(fees.maxFeePerGas) * BUY_GAS_LIMIT); // fees are strings for the worklet
+      if (short) throw new Error(short);
       spent = spend(budget, amount);
       const signature = await wallet.extension().signTypedData({ domain: typed.domain, types: typed.types, message: typed.message });
       if (typeof signature !== 'string') throw new Error('The wallet returned no signature');

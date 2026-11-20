@@ -3,6 +3,7 @@
 import { encodeFunctionData, parseAbi, type Address, type Hex } from 'viem';
 import { orderIdFor, receiveAuthorization, type Order } from '../../server/authorization';
 import type { Chain, Typed } from './pay';
+import { money } from './holdings';
 
 const VALIDITY_SECONDS = 600;
 const BUY = 'function buy(Order order, bytes signature) returns (uint256 shares)';
@@ -38,3 +39,14 @@ export const buyFees = (baseFee: bigint) => ({ maxFeePerGas: (2n * baseFee > ARC
 // The one call the phone's account runs: the seller pulls the signed payment and mints the shares.
 export const buyCall = (chain: Chain, order: Order, signature: Hex) => ({ to: chain.seller, value: '0',
   data: encodeFunctionData({ abi: chain.sellerKind === 'index' ? indexSellerAbi : stockSellerAbi, functionName: 'buy', args: [order, signature] }) });
+
+// The gas a buy may use at most, for the balance check: well above the ~120k an index-seller buy takes.
+export const BUY_GAS_LIMIT = 200_000n;
+
+// Why the wallet cannot pay a buy and its most gas, or null. Balance and amount are USDC with 6 decimals; gas is Arc's native
+// USDC with 18, rounded up to 6. Checked before signing, so an empty wallet says so instead of the token's raw revert.
+export function shortfall(balance: bigint, amount: bigint, maxGas: bigint): string | null {
+  const gas = (maxGas + 999_999_999_999n) / 1_000_000_000_000n;
+  if (balance >= amount + gas) return null;
+  return `Not enough USDC: this buy needs ${money(amount)} plus gas, the wallet has ${money(balance)}. Add test funds in Portfolio. Nothing was bought`;
+}
