@@ -51,7 +51,7 @@ export function Pill({ label, tone }: { label: string; tone: 'solid' | 'quiet' |
 }
 
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  return <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: '#0a0a0a', false: '#d9d9d6' }} />
+  return <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: color.primary, false: color.off }} />
 }
 
 // A dot on a line, dragged left to right from 0 to 100; it reports whole steps. VoiceOver adjusts it by `step`.
