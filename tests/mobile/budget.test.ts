@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spend, spentToday, type Store } from '../../mobile/lib/budget.js';
+import { agentLeft, agentSpend, spend, spentToday, type Store } from '../../mobile/lib/budget.js';
 
 // A Store kept in memory, standing in for the JSON file in Documents.
 const memory = (): Store & { text: string | null } => {
@@ -85,5 +85,40 @@ describe('spentToday', () => {
     expect(spentToday(store, lateNight)).toBe(510000n);
     expect(spentToday(store, nextDay)).toBe(0n);
     expect(spentToday(memory(), morning)).toBe(0n);
+  });
+});
+
+describe("agentSpend: the chat agent's daily budget", () => {
+  const cap = 5_000_000n;
+  it('counts orders and fees up to the budget and says what is left', () => {
+    const store = memory();
+    agentSpend(store, 1_800_000n, cap, morning);
+    agentSpend(store, 10_000n, cap, morning);
+    expect(agentLeft(store, cap, morning)).toBe(3_190_000n);
+  });
+  it('pays exactly what is left, and refuses a cent more before counting it', () => {
+    const store = memory();
+    agentSpend(store, 1_800_000n, cap, morning);
+    expect(() => agentSpend(store, 3_200_001n, cap, morning)).toThrow("Over today's agent budget: 3.20 USDC left");
+    expect(agentLeft(store, cap, morning)).toBe(3_200_000n); // the refusal counted nothing
+    agentSpend(store, 3_200_000n, cap, morning);
+    expect(agentLeft(store, cap, morning)).toBe(0n);
+    expect(() => agentSpend(store, 1n, cap, morning)).toThrow("Over today's agent budget: 0.00 USDC left");
+  });
+  it('starts again on the next Madrid day, and gives back a payment never signed', () => {
+    const store = memory();
+    agentSpend(store, 5_000_000n, cap, lateNight);
+    expect(agentLeft(store, cap, nextDay)).toBe(cap);
+    agentSpend(store, 1_000_000n, cap, nextDay).release();
+    expect(agentLeft(store, cap, nextDay)).toBe(cap);
+  });
+  it('reads a budget lowered under what was spent as nothing left, never negative', () => {
+    const store = memory();
+    agentSpend(store, 4_000_000n, cap, morning);
+    expect(agentLeft(store, 1_000_000n, morning)).toBe(0n);
+  });
+  it('refuses when what was spent cannot be read', () => {
+    const store = memory(); store.text = '{not json';
+    expect(() => agentSpend(store, 10_000n, cap, morning)).toThrow();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODEL, DEFAULT_STRATEGIES, MODELS, limitFromText, onboardedFor, parseSettings, PICKS, snapShare } from '../../mobile/lib/settings.js';
+import { DEFAULT_MAX_DAY, DEFAULT_MODEL, DEFAULT_STRATEGIES, MODELS, agentBudget, limitFromText, onboardedFor, parseSettings, PICKS, snapShare } from '../../mobile/lib/settings.js';
 
 describe('parseSettings: which model decides', () => {
   it('defaults to the fine-tuned Qwen3.5 2B when nothing is saved', () => {
@@ -146,5 +146,23 @@ describe('parseSettings: the investment strategy', () => {
   });
   it('offers the leader first, the only one built', () => {
     expect(PICKS.map(p => p.id)).toEqual(['leader', 'index', 'grower', 'custom']);
+  });
+});
+
+describe('the agent budget: a daily limit with a default', () => {
+  const read = (strategies: object) => parseSettings(JSON.stringify({ model: DEFAULT_MODEL, strategies }));
+  it('is 50 USDC a day when unset, null or unreadable', () => {
+    expect(DEFAULT_MAX_DAY).toBe(50_000_000n);
+    expect(agentBudget(read({ share: 25 }).strategies)).toBe(50_000_000n);
+    expect(agentBudget(read({ share: 25, maxDay: null }).strategies)).toBe(50_000_000n);
+    const bad = read({ share: 25, maxDay: '1234' });
+    expect(bad.strategies).toEqual({ share: 25 });
+    expect(bad.problem).toMatch(/limit/);
+    expect(agentBudget(bad.strategies)).toBe(50_000_000n);
+  });
+  it('reads a saved budget back and uses it', () => {
+    const file = read({ share: 25, maxDay: '3200000' });
+    expect(file.strategies).toEqual({ share: 25, maxDay: '3200000' });
+    expect(agentBudget(file.strategies)).toBe(3_200_000n);
   });
 });

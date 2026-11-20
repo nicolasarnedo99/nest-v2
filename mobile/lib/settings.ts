@@ -18,10 +18,11 @@ import { MINIMUM_BUY } from '../../server/money';
 
 // The share of each purchase that is invested, in whole percent from 0 (off) to 100. The two limits are optional, absent means no
 // limit, and are micro-units as digits: `maxBuy` caps one stock buy, `maxOrder` caps one chat order.
+// `maxDay` is the chat agent's daily budget (orders and lookups); absent is DEFAULT_MAX_DAY, never no limit.
 // `pick` is what a purchase invests in; absent is the leader. Only the leader is built: the others are chosen and saved, and buy like it.
 // `receipts` is who reads receipt photos; absent is your own computer. Only that one is built: delegated and paid inference are
 // chosen and saved, and read on your computer too (demo); off turns receipt reading off.
-export type Strategies = { share: number; maxBuy?: string; maxOrder?: string; pick?: Exclude<PickId, 'leader'>; receipts?: Exclude<ReaderId, 'own'> };
+export type Strategies = { share: number; maxBuy?: string; maxOrder?: string; maxDay?: string; pick?: Exclude<PickId, 'leader'>; receipts?: Exclude<ReaderId, 'own'> };
 export const READERS = [
   { id: 'own', name: 'Your own computer', detail: 'QVAC OCR on your MacBook, reached through Nest\'s server' },
   { id: 'delegated', name: 'Delegated inference', detail: 'A QVAC peer reads it for you (demo: your MacBook)' },
@@ -37,6 +38,8 @@ export const PICKS = [
 ] as const;
 export type PickId = typeof PICKS[number]['id'];
 export const DEFAULT_STRATEGIES: Strategies = { share: 10 };
+export const DEFAULT_MAX_DAY = 50_000_000n; // 50 USDC
+export const agentBudget = (strategies: Strategies) => (strategies.maxDay === undefined ? DEFAULT_MAX_DAY : BigInt(strategies.maxDay));
 export type Settings = { model: ModelId; strategies: Strategies; onboarded: boolean; problem?: string };
 
 // A limit as the user types it ("1.50"): micro-units as digits, null when it is not a positive amount of at most two decimals or is under `least`.
@@ -67,12 +70,13 @@ export function parseSettings(text: string | null): Settings {
   if (file?.strategies === undefined) return { model: model.id, strategies: DEFAULT_STRATEGIES, onboarded };
   const fields = (file.strategies ?? {}) as Record<string, unknown>;
   const { share, invest, roundUp } = fields;
-  const maxBuy = readLimit(fields.maxBuy, MINIMUM_BUY), maxOrder = readLimit(fields.maxOrder, 0n);
+  const maxBuy = readLimit(fields.maxBuy, MINIMUM_BUY), maxOrder = readLimit(fields.maxOrder, 0n), maxDay = readLimit(fields.maxDay, 0n);
   const pick = PICKS.find(p => p.id !== 'leader' && p.id === fields.pick)?.id as Strategies['pick']; // an unknown one reads as the leader
   const receipts = READERS.find(r => r.id !== 'own' && r.id === fields.receipts)?.id as Strategies['receipts']; // unknown reads as your own computer
   const limits = { ...(typeof maxBuy === 'string' && maxBuy !== 'bad' ? { maxBuy } : {}), ...(typeof maxOrder === 'string' && maxOrder !== 'bad' ? { maxOrder } : {}),
+    ...(typeof maxDay === 'string' && maxDay !== 'bad' ? { maxDay } : {}),
     ...(pick ? { pick } : {}), ...(receipts ? { receipts } : {}) };
-  const limitProblem = maxBuy === 'bad' || maxOrder === 'bad' ? 'A limit was unreadable in the settings file, using no limit' : undefined;
+  const limitProblem = maxBuy === 'bad' || maxOrder === 'bad' || maxDay === 'bad' ? 'A limit was unreadable in the settings file, using no limit (the default for the agent budget)' : undefined;
   const withProblem = (problem: string | undefined) => (problem ? { problem } : {});
   if (typeof share === 'number' && Number.isInteger(share) && share >= 0 && share <= 100) return { model: model.id, strategies: { share, ...limits }, onboarded, ...withProblem(limitProblem) };
   if (share === undefined && typeof invest === 'boolean' && typeof roundUp === 'boolean') return { model: model.id, strategies: { share: invest || roundUp ? 10 : 0, ...limits }, onboarded, ...withProblem(limitProblem) };

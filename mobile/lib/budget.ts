@@ -1,7 +1,9 @@
 // What was spent today (a Madrid day) lives in a small JSON file; a buy counts
 // as soon as it is sent, and is given back only if sending failed outright.
 // Savings buys have no daily cap, only a per-buy minimum and a fee bound; shopping orders are not counted here.
-import { MINIMUM_BUY, formatMicro, madridDay } from '../../server/money';
+// The chat agent's daily budget (orders and lookups) is counted the same way, in its own file (agentSpend).
+import { MINIMUM_BUY, madridDay } from '../../server/money';
+import { money } from './holdings';
 
 export type Store = { read(): string | null; write(text: string): void };
 
@@ -13,7 +15,7 @@ function spentOn(store: Store, day: string): bigint {
   return saved.day === day ? BigInt(saved.spent) : 0n;
 }
 
-export const MAX_FEE = 10_000n; // 0.01 USD₮0
+export const MAX_FEE = 10_000n; // 0.01 USDC
 
 // Counts a buy or a lookup fee of `amount` toward today's total. `release` gives it back, until `submit` marks it handed to the bundler.
 export function spend(store: Store, amount: bigint, now = new Date(), kind: 'buy' | 'fee' = 'buy'): { submit(): void; release(): void } {
@@ -41,3 +43,13 @@ function count(store: Store, amount: bigint, now: Date, cap?: bigint, refused?: 
 }
 
 export const spentToday = (store: Store, now = new Date()) => spentOn(store, madridDay(now));
+
+// What is left of the agent's budget today; a budget lowered under what was spent leaves nothing, never less.
+export function agentLeft(store: Store, cap: bigint, now = new Date()): bigint {
+  const spent = spentOn(store, madridDay(now));
+  return spent >= cap ? 0n : cap - spent;
+}
+
+// Counts an order or a lookup fee against the agent's budget for today, refused before signing when it would pass `cap`.
+export const agentSpend = (store: Store, amount: bigint, cap: bigint, now = new Date()) =>
+  count(store, amount, now, cap, spent => `Over today's agent budget: ${money(spent >= cap ? 0n : cap - spent)} USDC left`);
