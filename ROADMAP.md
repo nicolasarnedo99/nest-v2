@@ -22,7 +22,7 @@ Nest v1 is the Tether version: on-device AI with QVAC, a WDK wallet, x402 paymen
 - **Arc,** Circle's chain where USDC is the gas token, so no paymaster is needed; testnet funds from faucet.circle.com. A later move off Sepolia.
 
 ## Tier 3: Crossmint and the second priority
-11. **Real goods through Crossmint's checkout,** replacing the demo shop. The server already gets Crossmint price quotes.
+11. **Real goods through Crossmint's checkout,** replacing the demo shop. The server already gets Crossmint price quotes. Agent Checkouts (the API Menta shows off) runs in production only, with no test mode, so the demo runs a real checkout through search, cart, shipping and total, then cancels before the payment step: nothing is bought, and Crossmint bills 0.05 USD per started checkout. Built once on morty, it serves v1, v2 and v3 alike, since it is card-based and touches no chain.
 12. **Crossmint wallets as an alternative wallet layer,** next to WDK and Menta.
 13. **Subsy:** to be placed once its fit is clear.
 
