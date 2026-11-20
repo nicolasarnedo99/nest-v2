@@ -113,7 +113,7 @@ export function LimitRow({ label, value, onChange, least = 0n }: { label: string
     <View style={s.limit}>
       <View style={s.limitLine}>
         <Text style={s.limitLabel}>{label}</Text>
-        <Text style={s.limitValue}>{value === undefined ? 'No limit' : `${limitText(BigInt(value))} USD₮0`}</Text>
+        <Text style={s.limitValue}>{value === undefined ? 'No limit' : `${limitText(BigInt(value))} USDC`}</Text>
       </View>
       <View style={s.limitLine}>
         <TextInput style={s.limitInput} value={text} onChangeText={next => { setText(next); commit(next) }}

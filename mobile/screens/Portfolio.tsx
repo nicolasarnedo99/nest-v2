@@ -10,7 +10,7 @@ import { money } from '../lib/holdings';
 import { logoFor } from '../lib/logos';
 import { donutArcs, portfolio, shareLabel } from '../lib/portfolio';
 import type { Entry } from '../lib/log';
-import { BalanceLine, short, type Balance } from './Agent';
+import { AddFunds, BalanceLine, short, type Balance } from './Agent';
 
 const SIZE = 220;
 const STROKE = 28;
@@ -27,7 +27,7 @@ export function Portfolio({ entries, balance, address, walletError, spent }: {
   return (
     <View style={s.body}>
       {/* The ring shows from the start, empty and grey until the first buy. */}
-      <View style={s.donut} accessible accessibilityLabel={slices.length === 0 ? 'Nothing invested yet' : `Invested ${money(total)} USD₮0 in ${slices.length} ${slices.length === 1 ? 'company' : 'companies'}`}>
+      <View style={s.donut} accessible accessibilityLabel={slices.length === 0 ? 'Nothing invested yet' : `Invested ${money(total)} USDC in ${slices.length} ${slices.length === 1 ? 'company' : 'companies'}`}>
         <Svg width={SIZE} height={SIZE}>
           {slices.length === 0 && <Circle cx={MID} cy={MID} r={R} fill="none" stroke={color.hairline} strokeWidth={STROKE} />}
           {slices.map((slice, i) => arcs[i]!.length > 0 && (
@@ -39,7 +39,7 @@ export function Portfolio({ entries, balance, address, walletError, spent }: {
         <View style={s.center} pointerEvents="none">
           <Text style={s.muted}>Invested</Text>
           <Text style={s.total}>{money(total)}</Text>
-          <Text style={s.muted}>USD₮0</Text>
+          <Text style={s.muted}>USDC</Text>
         </View>
       </View>
       {slices.length === 0
@@ -59,11 +59,11 @@ export function Portfolio({ entries, balance, address, walletError, spent }: {
           </>}
       <Card>
         <View style={s.wallet}>
-          <Text style={s.muted}>Cash to invest · Sepolia</Text>
-          {balance && 'value' in balance ? <Text style={s.cash}>{money(balance.value)} <Text style={s.unit}>USD₮0</Text></Text> : <BalanceLine balance={balance} />}
+          <Text style={s.muted}>Cash to invest · Arc testnet</Text>
+          {balance && 'value' in balance ? <Text style={s.cash}>{money(balance.value)} <Text style={s.unit}>USDC</Text></Text> : <BalanceLine balance={balance} />}
           <Text style={s.muted}>{spent === null ? 'Spent today unavailable' : `Spent today ${money(spent)}`}</Text>
         </View>
-        <View style={[s.row, s.last]}>
+        <View style={[s.row, s.last, !!address && !walletError && s.fundsAbove]}>
           {walletError
             ? <Text style={s.error}>Wallet error: {walletError}</Text>
             : <>
@@ -76,6 +76,7 @@ export function Portfolio({ entries, balance, address, walletError, spent }: {
                 </Pressable>}
               </>}
         </View>
+        {address && !walletError && <View style={s.funds}><AddFunds address={address} /></View>}
       </Card>
     </View>
   );
@@ -88,6 +89,7 @@ const s = StyleSheet.create({
   total: { fontSize: 32, fontWeight: '800', letterSpacing: -1, color: color.text, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: color.hairline },
   last: { borderBottomWidth: 0 },
+  fundsAbove: { paddingBottom: 10 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   name: { flex: 1, fontSize: type.body, fontWeight: '600', color: color.text },
   amount: { fontSize: type.body, color: color.text, fontVariant: ['tabular-nums'] },
@@ -100,4 +102,5 @@ const s = StyleSheet.create({
   copy: { fontSize: 14, fontWeight: '600', color: color.text, textDecorationLine: 'underline' },
   error: { fontSize: type.small, color: color.error },
   muted: { fontSize: type.small, color: color.muted },
+  funds: { paddingHorizontal: 16, paddingBottom: 16 },
 });

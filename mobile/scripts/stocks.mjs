@@ -22,9 +22,14 @@ export function sellerFor(stockDeployment, indexDeployment, companies) {
     tickers: stockDeployment.stocks.map(s => s.symbol.replace(/^s/, '')) };
   if (indexDeployment.chainId !== stockDeployment.chainId || indexDeployment.token.toLowerCase() !== stockDeployment.token.toLowerCase())
     throw new Error('sepolia-index.json is for another chain or token than sepolia.json');
+  return indexSeller(indexDeployment, companies, stockDeployment.stocks);
+}
+
+// An index seller on its own (Nest on Arc pays arc-index.json, with no stock seller there); the stock seller's stocks only name the companies.
+export function indexSeller(indexDeployment, companies, stockSellerStocks) {
   if (!companies) throw new Error('The index seller is deployed but mobile/assets/brands.json is missing: build it (scripts/build-brands.mjs)');
   // deploy-index-seller.ts writes `companies` only once every listing landed.
   if (indexDeployment.companies !== companies.length)
     throw new Error(`The index seller lists ${indexDeployment.companies ?? 'no'} companies, brands.json has ${companies.length}: finish or redo the listing`);
-  return { seller: indexDeployment.seller, sellerKind: 'index', stocks: stockNames(companies, stockDeployment.stocks), tickers: companies.map(c => c.ticker) };
+  return { seller: indexDeployment.seller, sellerKind: 'index', stocks: stockNames(companies, stockSellerStocks), tickers: companies.map(c => c.ticker) };
 }

@@ -2,7 +2,7 @@
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card } from '../ui/kit';
 import { color, space, type } from '../ui/theme';
-import type { Order } from '../lib/log';
+import type { Order, Pay } from '../lib/log';
 import type { Item } from '../App';
 import { paySteps, timeline, wouldPayLine, type Paying, type StepState, type TimelineStep } from '../lib/steps';
 import { clock } from './Activity';
@@ -23,14 +23,18 @@ export function EntrySheet({ item, onClose }: { item: Item; onClose(): void }) {
           <Text style={s.label}>DEMO ORDER</Text>
           {item.order.seller === 'bitrefill' ? <BitrefillLines order={item.order} /> : <OrderLines order={item.order} />}
           <PaySteps order={item.order} invest={item.invest} pay={item.pay} />
-        </Card> : <Timeline steps={timeline(item)} />}
+        </Card> : <Timeline steps={timeline(item)} pay={'pay' in item ? item.pay : undefined} />}
       </ScrollView>
     </Modal>
   );
 }
 
+// A buy since the move to Arc is on Arc's explorer; a Sepolia buy (a UserOperation) and the x402 payments, still settled on Sepolia, are on Etherscan.
+const onArc = (key: string, pay?: Pay) => (key === 'buy' || key === 'invested') && !pay?.userOperation;
+const txUrl = (transaction: string, arc: boolean) => `${arc ? 'https://explorer.testnet.arc.io' : 'https://sepolia.etherscan.io'}/tx/${transaction}`;
+
 // The story of a card decision as a vertical line of dots: a spinner on the step running now, a tick when done, a cross when it failed.
-function Timeline({ steps }: { steps: TimelineStep[] }) {
+function Timeline({ steps, pay }: { steps: TimelineStep[]; pay?: Pay }) {
   return (
     <View accessibilityRole="progressbar" accessibilityLabel={steps.map(step => `${step.title}, ${step.state}`).join('; ')}>
       {steps.map((step, i) => (
@@ -41,7 +45,7 @@ function Timeline({ steps }: { steps: TimelineStep[] }) {
           </View>
           <View style={s.rowText}>
             {step.transaction
-              ? <Text style={[s.title, s.titleLink]} onPress={() => void Linking.openURL(`https://sepolia.etherscan.io/tx/${step.transaction}`)}>{step.title} ↗</Text>
+              ? <Text style={[s.title, s.titleLink]} onPress={() => void Linking.openURL(txUrl(step.transaction!, onArc(step.key, pay)))}>{step.title} ↗</Text>
               : <Text style={[s.title, step.state === 'failed' && s.titleFailed, (step.state === 'pending' || step.state === 'skipped') && s.barTextOff]}>{step.title}</Text>}
             {step.detail ? <Text style={s.muted}>{step.detail}</Text> : null}
           </View>
@@ -65,7 +69,7 @@ export function PaySteps({ order, invest, pay }: Paying) {
         <View key={step.key} style={s.payStep}>
           <Dot state={step.state} />
           {step.transaction
-            ? <Text style={[s.payText, s.link]} onPress={() => void Linking.openURL(`https://sepolia.etherscan.io/tx/${step.transaction}`)}>{step.text} · view on Etherscan</Text>
+            ? <Text style={[s.payText, s.link]} onPress={() => void Linking.openURL(txUrl(step.transaction!, onArc(step.key, pay)))}>{step.text} · view on {onArc(step.key, pay) ? 'the Arc explorer' : 'Etherscan'}</Text>
             : <Text style={[s.payText, step.state === 'active' && s.barTextNow, (step.state === 'pending' || step.state === 'skipped') && s.barTextOff]}>{step.text}</Text>}
         </View>
       ))}

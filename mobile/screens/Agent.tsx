@@ -1,7 +1,7 @@
 // The settings sheet, from the wheel, one box each: the model, saving and its limits, the investment strategy, who reads receipts,
-// where things run, and memory. The wallet is on the portfolio page.
+// where things run, and memory. The wallet's balance is on the portfolio page; its address and test funds are here too.
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, LimitRow, Slider } from '../ui/kit';
 import { color, radius, space, type } from '../ui/theme';
 import { PICKS, type MODELS, type ModelId, type PickId, type Strategies } from '../lib/settings';
@@ -14,14 +14,25 @@ export type Balance = { value: bigint; at: number } | { error: string; last?: { 
 
 export const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
-// The wallet's USD₮0 balance, or why it could not be read, with the last one that was.
+// Circle's faucet sends test USDC on Arc testnet. The share sheet copies the address first, then the faucet opens to paste it.
+const FAUCET = 'https://faucet.circle.com';
+export function AddFunds({ address }: { address: string }) {
+  return (
+    <View style={s.funds}>
+      <Button kind="secondary" title="Add test funds" onPress={() => void Share.share({ message: address }).then(() => Linking.openURL(FAUCET))} />
+      <Text style={s.small}>Choose Arc Testnet and paste your address</Text>
+    </View>
+  );
+}
+
+// The wallet's USDC balance, or why it could not be read, with the last one that was.
 export function BalanceLine({ balance }: { balance: Balance }) {
   if (balance === null) return <Text style={s.value}>…</Text>;
-  if ('value' in balance) return <Text style={s.value}>{money(balance.value)} USD₮0</Text>;
+  if ('value' in balance) return <Text style={s.value}>{money(balance.value)} USDC</Text>;
   return (
     <View style={s.text}>
       <Text style={s.value}>Balance unavailable</Text>
-      <Text style={s.small} numberOfLines={2}>{balance.last ? `Last read ${money(balance.last.value)} USD₮0 at ${clock(balance.last.at)}. ` : ''}{balance.error}</Text>
+      <Text style={s.small} numberOfLines={2}>{balance.last ? `Last read ${money(balance.last.value)} USDC at ${clock(balance.last.at)}. ` : ''}{balance.error}</Text>
     </View>
   );
 }
@@ -86,8 +97,8 @@ function Choices({ items }: { items: readonly { name: string; detail: string; in
   );
 }
 
-export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, onReplaySetup, onClearChat, onStartOver, memory }: {
-  models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string;
+export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, onReplaySetup, onClearChat, onStartOver, memory, address }: {
+  models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null;
   strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder', micro: string | null): void; setPick(pick: PickId): void;
   onReplaySetup(): void; onClearChat(): void; onStartOver(): Promise<void>; memory: MemoryLog | null;
 }) {
@@ -124,6 +135,14 @@ export function Agent({ models, modelChoice, choose, choiceDisabled, status, str
           <Text style={s.label}>Receipts</Text>
           <Choices items={READERS} />
           <Text style={s.small}>Too heavy for this phone with the chat model loaded, so it runs on a bigger machine.</Text>
+        </View>
+      </Card>
+
+      <Card>
+        <View style={[s.row, s.last]}>
+          <Text style={s.label}>Wallet · Arc testnet</Text>
+          <Text style={s.value}>{address ? short(address) : 'Opening the wallet…'}</Text>
+          {address && <AddFunds address={address} />}
         </View>
       </Card>
 
@@ -173,6 +192,7 @@ const s = StyleSheet.create({
   pickerName: { flex: 1, minWidth: 0, gap: 2 },
   chevron: { fontSize: type.body, color: color.text },
   off: { opacity: 0.4 },
+  funds: { gap: 6 },
 });
 
 // Two taps, so the history is not wiped by accident; App remounts the chat, so it empties at once.

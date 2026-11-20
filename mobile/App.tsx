@@ -3,9 +3,9 @@
 // the closest rows of the shipped brand table, and code picks (lib/merchant.ts).
 // The owner picks which Qwen3.5 2B reads Chat: with the fine-tuned adapter, or as it comes.
 // When the company is listed on the seller, the phone builds the order, checks it against the per-buy limits,
-// signs it with its own WDK wallet and sends the buy on Sepolia
-// itself, as a UserOperation whose gas Candide's paymaster pays.
-// When the phone places nothing, it pays 0.01 USD₮0 over x402 for a merchant
+// signs it with its own WDK wallet and sends the buy on Arc testnet
+// itself, as an ordinary transaction whose gas the wallet pays in USDC, Arc's gas token.
+// When the phone places nothing, it pays 0.01 over x402 for a merchant
 // lookup, and buys the same way if the lookup finds a parent the seller lists.
 // Card taps noted in the background by the "Note Payment" Shortcuts action
 // wait in a queue and are decided here, one by one, when the app is open.
@@ -22,10 +22,10 @@ import brandsEmbAsset from './assets/brands.emb';
 import config from './turtle.config.json';
 import { File, Paths } from 'expo-file-system';
 import { checkOrder } from './lib/pay';
-import { buildOrder, buyCall, onSeller } from './lib/order';
+import { buildOrder, buyCall, buyFees, onSeller } from './lib/order';
 import { brandIndex, explain, placeMerchant, type BrandIndex, type BrandTable } from './lib/merchant';
 import { MAX_FEE, spend, spentToday, type Store } from './lib/budget';
-import { parseLog, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
+import { parseLog, receivedEntry, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
 import { LookupFailed, OrderFailed, paidLookup, paidOrder, walletSigner, type Requirement } from './lib/x402';
 import { orderUrl, type ShopQuote } from './lib/shop';
 import { mirrorOrderUrl, packageLabel, paidMirrorOrder, type MirrorQuote } from './lib/mirror';
@@ -38,8 +38,8 @@ import { amountFor, amountForOrder } from './lib/strategy';
 import { investedIn } from './lib/bought';
 import { tapFromIntent } from './lib/tap';
 import { removePendingInvocationAsync, useAppIntents, type AppIntentInvocation } from 'expo-app-intents';
-import { createPublicClient, erc20Abi, http, type Address } from 'viem';
-import { sepolia } from 'viem/chains';
+import { createPublicClient, erc20Abi, http, type Address, type Hex } from 'viem';
+import { arcTestnet, sepolia } from 'viem/chains';
 import { openWallet } from './lib/wallet';
 import { color } from './ui/theme';
 import { Sheet } from './ui/kit';
@@ -85,8 +85,9 @@ const settingsFile = new File(Paths.document, 'settings.json');
 const tourFile = new File(Paths.document, 'tour.json');
 const SDK_MODELS = { QWEN3_5_2B_MULTIMODAL_Q4_K_M, QWEN3_5_0_8B_MULTIMODAL_Q4_K_M, LLAMA_3_2_1B_INST_Q4_0, GEMMA4_2B_MULTIMODAL_Q4_K_M };
 
-// Read-only: the wallet balance (portfolio and settings sheets), and the lookup's ERC-8004 agent (endpoint and payTo) before each lookup.
-const sepoliaClient = createPublicClient({ chain: sepolia, transport: http('https://ethereum-sepolia-rpc.publicnode.com', { timeout: 10_000 }) });
+// Read-only on Arc testnet: the wallet balance (portfolio and settings), the base fee before a buy and its receipt after.
+const arcClient = createPublicClient({ chain: arcTestnet, transport: http('https://rpc.testnet.arc.io', { timeout: 10_000 }) });
+// Read-only on Sepolia: the lookup's ERC-8004 agent (endpoint and payTo) before each lookup; the registry stays there.
 // One attempt: viem's default 3 retries would hold the tap queue for ~80 s when the RPC is down.
 const resolveClient = createPublicClient({ chain: sepolia, transport: http('https://ethereum-sepolia-rpc.publicnode.com', { timeout: 10_000, retryCount: 0 }) });
 const LOOKUP_HOST = `ERC-8004 agent #${config.lookup.agentId} on Sepolia`;
@@ -95,11 +96,10 @@ const CHAT_GENERATION = { ...config.generationParams, predict: 192 };
 // null until the mirror agent is registered (sync writes it); the app then hides Bitrefill results.
 const MIRROR = config.mirror as { registry: string; agentId: string; chainId: number } | null;
 
-type Wallet7702 = {
+type WalletEvm = {
   signTypedData(data: object): Promise<string>;
   sign(message: string): Promise<string>; // EIP-191, for the free Bitrefill sign-in only
-  sendTransaction(tx: { to: string; value: string; data: string }): Promise<{ hash: string }>;
-  getUserOperationReceipt(hash: string): Promise<{ success: boolean; receipt: { transactionHash: string } } | null>;
+  sendTransaction(tx: { to: string; value: string; data: string; maxFeePerGas: string; maxPriorityFeePerGas: string }): Promise<{ hash: string }>;
 };
 
 // What decides a card line now, recorded as the entry's model.
@@ -126,7 +126,7 @@ async function loadBrands(): Promise<{ table: BrandTable; index: BrandIndex }> {
 // created when setup asks for it, unlocked on every launch after that.
 function useWallet(onboarded: boolean) {
   const { status, createWallet, unlock, deleteWallet } = useWalletManager();
-  const { address, extension } = useAccount<Wallet7702>({ network: 'ethereum', accountIndex: 0 });
+  const { address, extension } = useAccount<WalletEvm>({ network: 'ethereum', accountIndex: 0 });
   const [error, setError] = useState<string | null>(null);
   const [existed, setExisted] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -279,24 +279,24 @@ export default function App() {
       entries.forEach((entry, i) => { if (unsettledBuy(entry)) unsettled.current.set(first + i, entry); });
     } catch (error) { setLogNote(`Could not read the activity log: ${error instanceof Error ? error.message : String(error)}`); }
   }, []);
-  // A buy cut off by a relaunch (iOS ends a backgrounded app while it waits for mining) may still have landed:
-  // once the wallet opens, ask the bundler once for each, and record it as bought if it was included.
+  // A buy cut off by a relaunch (iOS ends a backgrounded app while it waits for inclusion) may still have landed:
+  // once the wallet opens, ask Arc once for each transaction's receipt, and record it as bought if it was included.
   useEffect(() => {
     if (!wallet.address || unsettled.current.size === 0) return;
     const pending = [...unsettled.current]; unsettled.current.clear();
     for (const [id, entry] of pending) {
-      const userOperation = unsettledBuy(entry)!;
-      wallet.extension().getUserOperationReceipt(userOperation).then(included => {
-        if (!included || !('pay' in entry) || !entry.pay) return; // not included (yet): the interrupted warning stays
+      const transaction = unsettledBuy(entry)!;
+      arcClient.getTransactionReceipt({ hash: transaction as Hex }).then(receipt => {
+        if (!('pay' in entry) || !entry.pay) return;
         kept.current.set(id, entry);
-        setPay(id, { state: 'bought', value: entry.pay.value, transaction: included.receipt.transactionHash, userOperation, confirmed: included.success });
-      }, () => {}); // unreachable bundler: the interrupted warning already says to check Etherscan
+        setPay(id, { state: 'bought', value: entry.pay.value, transaction, confirmed: receipt.status === 'success', gas: (receipt.gasUsed * receipt.effectiveGasPrice).toString() });
+      }, () => {}); // no receipt (not included) or Arc unreachable: the interrupted warning already says to check the explorer
     }
   }, [wallet.address]);
 
   // One attempt, never retried: any step that fails becomes the result's error line.
   // The buy counts toward today's total before signing, and is given back only if
-  // it failed before it was handed to the bundler.
+  // it failed before it was handed to the network.
   const pay = async (id: number, company: string, eventId: string, amount: bigint) => {
     const value = formatMicro(amount);
     setPay(id, { state: 'signing', value });
@@ -310,25 +310,23 @@ export default function App() {
       if (index < 0) throw new Error(`${company} is not listed on the seller`);
       const { order, typed } = buildOrder({ chain: config.chain, buyer, company: index, eventId, value: amount, nowSeconds });
       checkOrder(typed, { buyer, value: amount, chain: config.chain, nowSeconds });
+      // Read before anything is counted or signed, so an unreachable Arc fails the buy cleanly.
+      const fees = buyFees((await arcClient.getBlock()).baseFeePerGas ?? 0n);
       spent = spend(budget, amount);
       const signature = await wallet.extension().signTypedData({ domain: typed.domain, types: typed.types, message: typed.message });
       if (typeof signature !== 'string') throw new Error('The wallet returned no signature');
       setPay(id, { state: 'sending', value });
       spent.submit();
-      const sent = await wallet.extension().sendTransaction(buyCall(config.chain, order, signature as `0x${string}`));
-      if (typeof sent?.hash !== 'string') throw new Error('The wallet returned no UserOperation hash');
-      const userOperation = sent.hash;
-      setPay(id, { state: 'mining', userOperation, value });
-      // Inclusion took about 15 to 30 s on Sepolia; give up showing it after two minutes.
-      for (let attempt = 0; attempt < 40; attempt++) {
-        const included = await wallet.extension().getUserOperationReceipt(userOperation);
-        if (included) {
-          const bought: Payment = { state: 'bought', value, transaction: included.receipt.transactionHash, confirmed: included.success };
-          setPay(id, bought); return;
-        }
-        await new Promise(resolve => setTimeout(resolve, 3000));
-      }
-      throw new Error(`Sent as UserOperation ${userOperation}, but not mined after two minutes`);
+      const sent = await wallet.extension().sendTransaction({ ...buyCall(config.chain, order, signature as `0x${string}`), ...fees });
+      if (typeof sent?.hash !== 'string') throw new Error('The wallet returned no transaction hash');
+      const transaction = sent.hash;
+      setPay(id, { state: 'mining', transaction, value });
+      // Arc includes a transaction in about 2 s and it is final then; give up showing it after a minute.
+      const receipt = await arcClient.waitForTransactionReceipt({ hash: transaction as Hex, timeout: 60_000 })
+        .catch((error: { shortMessage?: string; message?: string }) => {
+          throw new Error(`Sent as transaction ${transaction}, but no receipt after a minute: ${error.shortMessage ?? error.message ?? String(error)}`); });
+      // Gas is paid in USDC with 18 decimals, as Arc's native token.
+      setPay(id, { state: 'bought', value, transaction, confirmed: receipt.status === 'success', gas: (receipt.gasUsed * receipt.effectiveGasPrice).toString() });
     } catch (error) {
       spent?.release();
       setPay(id, { state: 'signing', ...lastPay.current.get(id), error: error instanceof Error ? error.message : String(error) });
@@ -540,18 +538,27 @@ export default function App() {
   // Read when the wallet opens and after every decision ends (`busy` back to false), so a finished buy or lookup shows.
   // Only the latest read may set the balance, so a slow older read never overwrites a newer one.
   const balanceRead = useRef(0);
+  // The last balance read in this run, per wallet: a rise since then is logged as USDC received (test funds from the faucet).
+  const lastBalance = useRef<{ address: string; value: bigint } | null>(null);
   const readBalance = useCallback(async () => {
     if (!wallet.address) return;
     const read = ++balanceRead.current;
     try {
-      const value = await sepoliaClient.readContract({ address: config.chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [wallet.address as `0x${string}`] });
-      if (read === balanceRead.current) setBalance({ value, at: Date.now() });
+      // USDC's ERC-20 interface on Arc (6 decimals), the same balance that pays gas.
+      const value = await arcClient.readContract({ address: config.chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [wallet.address as `0x${string}`] });
+      if (read !== balanceRead.current) return;
+      setBalance({ value, at: Date.now() });
+      const previous = lastBalance.current?.address === wallet.address ? lastBalance.current.value : undefined;
+      lastBalance.current = { address: wallet.address, value };
+      const received = receivedEntry(previous, value, Date.now());
+      if (received) { const id = nextId.current++; setResults(list => [{ id, ...received }, ...list]); keep(id, received); }
     } catch (error) {
       const message = (error as { shortMessage?: string }).shortMessage ?? (error instanceof Error ? error.message : String(error));
       if (read === balanceRead.current) setBalance(last => ({ error: message, last: last && 'value' in last ? last : last?.last }));
     }
   }, [wallet.address]);
-  useEffect(() => { if (!busy) void readBalance(); }, [busy, readBalance]);
+  // Also on every return to the foreground, so test funds from the faucet show (and are logged) as soon as Nest is back.
+  useEffect(() => { if (!busy && active) void readBalance(); }, [busy, active, readBalance]);
 
   // Whisper loads once setup is done and stays loaded with the chat, on the model's load chain so loads never overlap; it unloads on Replay setup.
   const whisperId = useRef<string | null>(null);
@@ -664,7 +671,7 @@ export default function App() {
     if (entry && 'order' in entry) keep(id, { ...entry, order });
   };
 
-  // After an order settles: invest the chosen share of it in `target` with the decisions' gasless buy, under a fresh event id.
+  // After an order settles: invest the chosen share of it in `target` with the decisions' buy on Arc, under a fresh event id.
   // It runs inside the order's busyRef hold and releases it; a failed or skipped buy is written on the entry's `pay`, never on the order.
   const investAfter = async (id: number, at: number, settled: Order, target: InvestTarget, progress: (paying: Paying) => void) => {
     try {
@@ -793,7 +800,7 @@ export default function App() {
       {sheet === 'settings' && <Sheet title="Settings" onClose={closeSheet}>
         <Agent models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
           status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick}
-          onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} />
+          onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={wallet.address} />
       </Sheet>}
       </>}
     </KeyboardAvoidingView>

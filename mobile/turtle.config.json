@@ -1056,61 +1056,12 @@
     }
   },
   "chain": {
-    "chainId": 11155111,
-    "token": "0xc48485c9fe7f3c83cd1fef03835abc9749a7087f",
-    "seller": "0xb38d6f329bffbf8c559778a0c5fa25aa92d15c32",
-    "tokenName": "Test USDT0 copy (Turtle demo)",
+    "chainId": 5042002,
+    "token": "0x3600000000000000000000000000000000000000",
+    "seller": "0xf46f48677e11aae0f3354aa69b2fa10c8fd8dbe8",
+    "tokenName": "USDC",
+    "tokenVersion": "2",
     "sellerKind": "index"
-  },
-  "stockSeller": {
-    "seller": "0x6c42512109f746e798ae32ffc8b8d3c710ff17ea",
-    "stocks": [
-      {
-        "company": "Apple",
-        "symbol": "sAAPL",
-        "address": "0x45E70bF836de906d2088775bC2cbAD457AC2ADbc"
-      },
-      {
-        "company": "Alphabet",
-        "symbol": "sGOOGL",
-        "address": "0xd6757ddec5De32bb80a3a99E9513239b4c90B7b5"
-      },
-      {
-        "company": "Microsoft",
-        "symbol": "sMSFT",
-        "address": "0x189A816E2fd2bFC7991F17Cd401bBcD202397cB9"
-      },
-      {
-        "company": "Tesla",
-        "symbol": "sTSLA",
-        "address": "0x189AFd480791d144cC441868eEdA4b11a4e30Ebe"
-      },
-      {
-        "company": "NVIDIA",
-        "symbol": "sNVDA",
-        "address": "0x7ECBB8Aae248E3DdAAd677b1d0Eb0d26684EFE57"
-      },
-      {
-        "company": "Amazon",
-        "symbol": "sAMZN",
-        "address": "0x900F61557335B581F8798fb77D46243159cDC85b"
-      },
-      {
-        "company": "Walmart",
-        "symbol": "sWMT",
-        "address": "0x45109a89F8C40e904148e1B7E8066cB495BD19Fd"
-      },
-      {
-        "company": "Uber",
-        "symbol": "sUBER",
-        "address": "0x90BfB761E2335bC20FDa5DAa93C19dAC1b2fdfEf"
-      },
-      {
-        "company": "Starbucks",
-        "symbol": "sSBUX",
-        "address": "0x0F0013b133751DBF725849eD96F0880f04755078"
-      }
-    ]
   },
   "lookup": {
     "registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",

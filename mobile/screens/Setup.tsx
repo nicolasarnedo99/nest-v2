@@ -64,14 +64,14 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
     </Page>,
 
     <Page key="wallet">
-      <Heading title="Create your wallet">The key is generated on this phone and kept in its Keychain. It holds USD₮0 and the stock tokens it buys. It never needs ETH: a paymaster covers gas.</Heading>
+      <Heading title="Create your wallet">The key is generated on this phone and kept in its Keychain. It holds test USDC on Arc testnet, which also pays its gas, and the stock tokens it buys.</Heading>
       {wallet.address && (
         <Panel>
           <View style={s.panelBody}>
             <View style={s.line}>
               <View style={s.done}><View style={s.tick}><Text style={s.tickText}>✓</Text></View>
                 <Text style={s.strong}>{wallet.existed ? 'Already on this phone' : 'Created on this phone'}</Text></View>
-              <Pill label="Sepolia" tone="quiet" />
+              <Pill label="Arc testnet" tone="quiet" />
             </View>
             <Text style={s.address}>{short(wallet.address)}</Text>
             <Text style={s.mono}>{wallet.address}</Text>
