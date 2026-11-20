@@ -158,6 +158,16 @@ describe('paidLookup', () => {
       expect(s.facilitator.calls.verify).toBe(0);
     } finally { await s.stop(); }
   });
+  // Circle's facilitator words the same refusal `insufficient_funds` (seen live on /arc, 21 Nov 2026), not `invalid_…`.
+  it('treats Circle\'s insufficient_funds as the same refusal: nothing paid, nothing counted', async () => {
+    const s = await start(fakeFacilitator({ valid: false, invalidReason: 'insufficient_funds' })); const budget = memory();
+    try {
+      const failure = await paidLookup({ url: `${s.base}/lookup`, merchant: 'GITHUB', signer: payer(), expected, budget }).catch(e => e);
+      expect(failure.message).toBe('Not enough USDC in the wallet: add test funds in Portfolio. Nothing was paid');
+      expect(failure.feeMayBePaid).toBe(false);
+      expect(JSON.parse(budget.text ?? '{"spent":"0"}').spent).toBe('0');
+    } finally { await s.stop(); }
+  });
   it('says the wallet is empty when the payment is refused for its balance, and that nothing was paid', async () => {
     // A new wallet before test funds: the server verifies the signed payment, finds no balance and answers 402 again.
     const s = await start(fakeFacilitator({ valid: false, invalidReason: 'invalid_exact_evm_insufficient_balance' })); const budget = memory();

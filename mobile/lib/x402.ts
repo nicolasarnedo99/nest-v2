@@ -117,7 +117,8 @@ export async function paidRequest<T>(input: {
     if (signed && response.status === 402) {
       let reason = '';
       try { reason = String((JSON.parse((await response.text()).slice(0, 65_536)) as { error?: unknown }).error ?? ''); } catch { /* no body */ }
-      if (/^invalid_/.test(reason)) throw (unpaid = refusal = failure(/insufficient_balance/.test(reason)
+      // Circle's facilitator says `insufficient_funds` for an empty wallet where ours says `invalid_exact_evm_insufficient_balance`.
+      if (/^invalid_|^insufficient_funds$/.test(reason)) throw (unpaid = refusal = failure(/insufficient_(balance|funds)/.test(reason)
         ? 'Not enough USDC in the wallet: add test funds in Portfolio. Nothing was paid'
         : `${words.unavailable}: the payment was refused (${reason.slice(0, 80)}). Nothing was paid`, false));
     }
