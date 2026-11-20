@@ -6,12 +6,12 @@
 //   npx tsx scripts/deploy-index-seller.ts --companies <file.json>          dry run: shows what would happen
 //   npx tsx scripts/deploy-index-seller.ts --companies <file.json> --send   deploys on Sepolia → contracts/deployments/sepolia-index.json
 // The file has companies.json's shape: [{ "name", "symbol", "stockName", "priceUsd" }]. On any chain other than Sepolia
-// (only a local Hardhat node is accepted) also pass --token <address> and --out <file>.
+// (Arc testnet for Nest v2, or a local Hardhat node) also pass --token <address> and --out <file>; on Arc, gas is paid in USDC.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { createPublicClient, createWalletClient, formatEther, http, type Address, type Hex } from 'viem';
+import { createPublicClient, createWalletClient, defineChain, formatEther, http, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { hardhat, sepolia } from 'viem/chains';
 // @ts-expect-error plain JavaScript module shared with the tests
@@ -35,7 +35,10 @@ const transport = http(need('TURTLE_RPC'));
 const publicClient = createPublicClient({ transport });
 const chainId = await publicClient.getChainId();
 const onSepolia = chainId === sepolia.id;
-if (!onSepolia && chainId !== hardhat.id) throw new Error(`Chain ${chainId} is neither Sepolia nor a local Hardhat node`);
+// Arc testnet: USDC is the gas token (18 decimals natively), base fee floor 20 gwei.
+const arc = defineChain({ id: 5042002, name: 'Arc Testnet', nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 }, rpcUrls: { default: { http: ['https://rpc.testnet.arc.io'] } } });
+const chain = onSepolia ? sepolia : chainId === arc.id ? arc : chainId === hardhat.id ? hardhat : undefined;
+if (!chain) throw new Error(`Chain ${chainId} is not Sepolia, Arc testnet or a local Hardhat node`);
 // Only a Sepolia run may write sepolia-index.json; a local run must say where its output goes.
 const target = onSepolia ? fileURLToPath(new URL('contracts/deployments/sepolia-index.json', root)) : args.out;
 if (!target) throw new Error(`Chain ${chainId} is not Sepolia: pass --out <file>`);
@@ -45,14 +48,14 @@ if (!token) throw new Error('Pass --token <address> on a chain other than Sepoli
 const previous = existsSync(target) ? JSON.parse(readFileSync(target, 'utf8')) : undefined;
 if (previous && previous.chainId !== chainId) throw new Error(`${target} is for chain ${previous.chainId}, not ${chainId}`);
 
-const walletClient = createWalletClient({ chain: onSepolia ? sepolia : hardhat, transport,
+const walletClient = createWalletClient({ chain, transport,
   account: privateKeyToAccount(need('TURTLE_RELAYER_KEY') as Hex) });
 const funds = await publicClient.getBalance({ address: walletClient.account.address });
-console.log(`Chain ${chainId}${onSepolia ? ' (Sepolia)' : ''}, token ${token}\nDeployer and owner ${walletClient.account.address}: ${formatEther(funds)} ETH`);
+console.log(`Chain ${chainId} (${chain.name}), token ${token}\nDeployer and owner ${walletClient.account.address}: ${formatEther(funds)} ${chain.nativeCurrency.symbol}`);
 console.log(`${previous?.seller ? `Seller ${previous.seller} (resuming)` : 'A new seller'}: ${list.length} companies, ${batch} per transaction`);
 // shortcut: per-listing gas measured locally with names up to 64 bytes (tests/contracts/index-seller.test.ts); longer names cost more.
 const estimate = BigInt(previous?.seller ? 0 : 2_100_000) + BigInt(list.length) * 120_000n;
-console.log(`At most ~${estimate} gas, ~${formatEther(estimate * await publicClient.getGasPrice())} ETH at today's gas price`);
+console.log(`At most ~${estimate} gas, ~${formatEther(estimate * await publicClient.getGasPrice())} ${chain.nativeCurrency.symbol} at today's gas price`);
 if (!args.send) { console.log('Dry run only. Pass --send to deploy.'); process.exit(0); }
 
 const clients = { publicClient, walletClient };
@@ -64,4 +67,4 @@ if (!previous?.seller) write({ chainId, token, seller, owner: walletClient.accou
 const batches = await listCompanies(clients, seller, list, batch) as { hash: Hex; ids: [number, number]; gasUsed: bigint }[];
 for (const b of batches) console.log(`  listed ${b.ids[0]}–${b.ids[1]}: ${b.gasUsed} gas, ${b.hash}`);
 write({ companies: list.length, listedAt: new Date().toISOString() });
-console.log(`Seller ${seller}\nGas spent: ${formatEther(funds - await publicClient.getBalance({ address: walletClient.account.address }))} ETH\nWrote ${target}`);
+console.log(`Seller ${seller}\nGas spent: ${formatEther(funds - await publicClient.getBalance({ address: walletClient.account.address }))} ${chain.nativeCurrency.symbol}\nWrote ${target}`);
