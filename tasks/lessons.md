@@ -20,3 +20,6 @@
 - 2026-11-18: Pin native-runtime dependencies exactly and check the SDK's supported range before installing. `react-native-bare-kit ^0.17.1` let in a release that no longer ships BareKit.framework; the app built, installed and only failed on the device. QVAC's own table stopped at 0.16.0 and its prebuild had warned "not in the built-in table".
 - 2026-11-18: USD₮0 is deployed on about 17 chains. WDK's x402 docs listing only Plasma and Stable is a docs snapshot, likely outdated, not the limit of where USD₮0 or WDK's x402 support works. Don't repeat "x402 with USD₮0 means Plasma or Stable"; check USD₮0's current deployment list, and check EIP-3009 support per chain.
 - 2026-11-20: After `git apply --3way`, run `git reset` before handing Nico commit lines. --3way stages every file, so the first `git add <files> && git commit` swept the whole port into one commit labelled docs, and the next commit had nothing to commit.
+
+## 20 Nov 2026 — naming
+- Nothing in Nest V1 is "v2": nest-v2 is a separate Circle app. Name new parts by what they are (index seller, stock seller, cases-sp500).
