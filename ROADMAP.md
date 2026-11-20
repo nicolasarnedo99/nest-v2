@@ -16,6 +16,11 @@ Nest v1 is the Tether version: on-device AI with QVAC, a WDK wallet, x402 paymen
 9. **Return compared with a plain round-up,** shown honestly, including when it's negative.
 10. **Faster confirmations and clearer Etherscan links** (show the token transfer, not only the EntryPoint transaction).
 
+**From Circle's current stack (researched 20 Nov 2026):**
+- **Spending limits on the agent** with Circle Agent Wallets: daily or monthly USDC caps, allowlists, sanctions screening per transfer. x402 itself defines no budgets. Testnet support unconfirmed.
+- **Discovery through Circle's Discovery API,** one call listing every x402 service that takes USDC, next to the ERC-8004 lookup.
+- **Arc,** Circle's chain where USDC is the gas token, so no paymaster is needed; testnet funds from faucet.circle.com. A later move off Sepolia.
+
 ## Tier 3: Crossmint and the second priority
 11. **Real goods through Crossmint's checkout,** replacing the demo shop. The server already gets Crossmint price quotes.
 12. **Crossmint wallets as an alternative wallet layer,** next to WDK and Menta.
@@ -29,3 +34,7 @@ Nest v1 is the Tether version: on-device AI with QVAC, a WDK wallet, x402 paymen
 
 ## Positioning
 Nest is a consumer rewards app, not an investing app: like credit-card points, except the reward is a slice of a company and no single company gets all your purchase data.
+
+## QVAC upgrades (for a QVAC-focused demo)
+- **Tool calling and MCP.** QVAC supports tool calls and MCP tools (`getMcpTools`). Let the chat agent call real tools (search the shop, note a payment, read the portfolio) instead of only extracting JSON for code to act on.
+- **Delegated inference.** QVAC can serve a model from one device to another (`startRpcServer`, `discoverRpcServers`). The phone could borrow a bigger model from a peer, such as a Mac, for hard merchants, and pay for it over x402: agents paying agents for intelligence instead of for a table.
