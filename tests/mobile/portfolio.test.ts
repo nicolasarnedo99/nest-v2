@@ -3,7 +3,8 @@ import { donutArcs, portfolio, shareLabel } from '../../mobile/lib/portfolio.js'
 import type { Entry } from '../../mobile/lib/log.js';
 
 let at = 0;
-const bought = (value: string) => ({ state: 'bought', value, confirmed: true, transaction: '0x1' });
+// An Arc buy records the gas it paid in USDC; a buy from before the move to Arc (USD₮0 on Sepolia) never does.
+const bought = (value: string) => ({ state: 'bought', value, confirmed: true, transaction: '0x1', gas: '850000000000000' });
 const decision = (over: Record<string, unknown>): Entry =>
   ({ at: at++, merchant: 'M', model: 'm', company: null, explanation: 'x', seconds: 1, ...over }) as Entry;
 const shopOrder = { state: 'done', productId: 'B0D1', title: 'Apple AirPods 4', amount: '116810000', priceAed: '429.00', source: 'live' };
@@ -44,8 +45,18 @@ describe('portfolio', () => {
     expect(portfolio(list)).toEqual({ total: 400_000n, slices: [{ company: 'Tesla', invested: 400_000n, share: 100 }] });
   });
 
+  it('counts only buys on Arc, so USD₮0 bought on Sepolia before the move never adds to the USDC total', () => {
+    const list = [
+      decision({ company: 'Apple', pay: bought('0.40') }),
+      decision({ company: 'Apple', pay: { state: 'bought', value: '5.00', confirmed: true, transaction: '0x2', userOperation: '0xop' } }), // a Sepolia UserOperation
+      decision({ company: 'Tesla', pay: { state: 'bought', value: '3.00', confirmed: true, transaction: '0x3' } }), // an older Sepolia buy that kept no UserOperation
+      order({ invest: apple, pay: { state: 'bought', value: '1.00', confirmed: true, transaction: '0x4' } }),
+    ];
+    expect(portfolio(list)).toEqual({ total: 400_000n, slices: [{ company: 'Apple', invested: 400_000n, share: 100 }] });
+  });
+
   it('leaves out an old buy with no recorded amount, since it has no size to draw', () => {
-    const list = [decision({ company: 'Tesla', pay: { state: 'bought', confirmed: true } }), decision({ company: 'Apple', pay: bought('0.10') })];
+    const list = [decision({ company: 'Tesla', pay: { state: 'bought', confirmed: true, gas: '1' } }), decision({ company: 'Apple', pay: bought('0.10') })];
     expect(portfolio(list).slices).toEqual([{ company: 'Apple', invested: 100_000n, share: 100 }]);
   });
 

@@ -1,5 +1,6 @@
-// What was invested per company, from confirmed buys only (the same ones as `holdings`), for the portfolio sheet's donut.
+// What was invested per company, from confirmed buys on Arc only (the same ones as `holdings`), for the portfolio sheet's donut.
 // No market prices: a slice is what was paid in. Lookup fees are not buys and never appear.
+// A buy on Arc records the gas it paid in USDC; one from before the move (USD₮0 on Sepolia) never does, so it is not added under USDC.
 import { holdings } from './holdings';
 import type { Entry } from './log';
 
@@ -8,7 +9,7 @@ export type Portfolio = { total: bigint; slices: Slice[] };
 
 // Largest first, with whole-percent shares that sum to 100 (largest remainder). A buy with no recorded amount has no size, so it is left out.
 export function portfolio(entries: Entry[]): Portfolio {
-  const held = holdings(entries).filter(h => h.invested > 0n);
+  const held = holdings(entries.filter(e => 'pay' in e && e.pay?.gas !== undefined)).filter(h => h.invested > 0n);
   const total = held.reduce((sum, h) => sum + h.invested, 0n);
   if (total === 0n) return { total, slices: [] };
   const parts = held.map(h => ({ h, share: Number(h.invested * 100n / total), rest: h.invested * 100n % total }));
