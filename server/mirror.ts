@@ -7,14 +7,22 @@ import { NotSoldInUsd, SLUG, type Bitrefill, type Kind } from './bitrefill.js';
 import { failed, guard, quotedOrder, seal, unseal, type Seller } from './shop.js';
 
 export const NOTE = 'Demo purchase on Sepolia · the card is not issued';
-const DESCRIPTION = 'A demo purchase of a Bitrefill item at the Bitrefill mirror (Sepolia). The card is not issued.';
 const QUOTE_LIFETIME = 10 * 60_000;
 // Package values look like "10" or "1GB, 7 Days".
 const PACKAGE = /^[A-Za-z0-9][A-Za-z0-9 .,]{0,39}$/;
 
-// USD₮0 on Arbitrum, from the invoice/pay 402 captured on 19 Nov 2026. payTo was seen on one invoice only.
-export const wouldPay = (amount: string) => ({ seller: 'Bitrefill', scheme: 'exact', network: 'eip155:42161',
-  asset: '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9', payTo: '0x480CD46E6faDe651a0437DeaddA53D5c8e7D846A', amount } as const);
+// From Bitrefill's invoice/pay 402 captured on 19 Nov 2026 (tests/fixtures/bitrefill): USD₮0 on Arbitrum for v1, USDC on Base for v2.
+// payTo was seen on one invoice only.
+const BITREFILL_OPTIONS = { usdt0: { network: 'eip155:42161', asset: '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9' },
+  usdc: { network: 'eip155:8453', asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' } } as const;
+export const wouldPay = (amount: string, token: keyof typeof BITREFILL_OPTIONS = 'usdt0') => ({ seller: 'Bitrefill', scheme: 'exact',
+  ...BITREFILL_OPTIONS[token], payTo: '0x480CD46E6faDe651a0437DeaddA53D5c8e7D846A', amount } as const);
+
+// What a mirror says about itself: the chain it settles on, and which Bitrefill option it stands in for.
+export const mirrorTerms = (token: keyof typeof BITREFILL_OPTIONS = 'usdt0', chain = 'Sepolia') => ({
+  note: `Demo purchase on ${chain} · the card is not issued`,
+  description: `A demo purchase of a Bitrefill item at the Bitrefill mirror (${chain}). The card is not issued.`,
+  wouldPay: (amount: string) => wouldPay(amount, token) });
 
 export type MirrorQuote = { quoteId: string; slug: string; title: string; kind: Kind; packageValue: string; packageCurrency: string;
   priceUsd: string; amount: string; checkedAt: string; expiresAt: number };
@@ -56,6 +64,7 @@ export function verifyMirrorQuote(token: string, secret: Uint8Array, now: number
 }
 
 export type MirrorOptions = Seller & {
+  terms?: ReturnType<typeof mirrorTerms>; // v1's Sepolia and USD₮0 terms by default
   bitrefill: Pick<Bitrefill, 'productDetail'>; secret: Uint8Array; now?: () => number; limitPerMinute?: number;
   // Called once per order that was paid, settled and served.
   onOrdered?: (order: { orderId: string; slug: string; packageValue: string; amount: string; transaction: string }) => void;
@@ -65,6 +74,7 @@ export type MirrorOptions = Seller & {
 export function createMirrorApp(options: MirrorOptions) {
   const app = express();
   const now = options.now ?? Date.now;
+  const terms = options.terms ?? mirrorTerms();
   app.disable('x-powered-by');
   app.use('/mirror', guard(now, options.limitPerMinute ?? 60, 'Mirror limit reached; wait one minute'));
 
@@ -86,19 +96,19 @@ export function createMirrorApp(options: MirrorOptions) {
     const quote: MirrorQuote = { quoteId: randomUUID(), slug, title: detail.name, kind: detail.kind, packageValue: found.value,
       packageCurrency: found.currency, priceUsd: found.priceUsd, amount: usdToMicro(found.priceUsd).toString(),
       checkedAt: new Date(now()).toISOString(), expiresAt: now() + QUOTE_LIFETIME };
-    response.json({ token: signMirrorQuote(quote, options.secret), quote, wouldPay: wouldPay(quote.amount) });
+    response.json({ token: signMirrorQuote(quote, options.secret), quote, wouldPay: terms.wouldPay(quote.amount) });
   });
 
   app.get('/mirror/bitrefill/order', ...quotedOrder<MirrorQuote>({ ...options, route: 'GET /mirror/bitrefill/order',
     read: token => verifyMirrorQuote(token, options.secret, now()),
     // One fixed description, so there is a single paywall however many products are quoted.
-    describe: () => DESCRIPTION,
+    describe: () => terms.description,
     onPaid: (quote, orderId, transaction) => options.onOrdered?.({ orderId, slug: quote.slug, packageValue: quote.packageValue, amount: quote.amount, transaction }) }),
   (_request, response) => {
     const quote = response.locals.quote as MirrorQuote;
     const orderId = response.locals.orderId = randomUUID();
     response.json({ orderId, slug: quote.slug, title: quote.title, packageValue: quote.packageValue, amount: quote.amount,
-      wouldPay: wouldPay(quote.amount), note: NOTE });
+      wouldPay: terms.wouldPay(quote.amount), note: terms.note });
   });
   app.use(failed);
   return app;

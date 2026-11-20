@@ -4,9 +4,11 @@
 // SHOP_QUOTE_SECRET (hex, 32+ bytes; a random one per start if unset, which voids open quotes on restart),
 // CROSSMINT_SERVER_KEY (optional; when set, quotes read live Amazon.ae totals through Crossmint and fall back to recorded prices on any failure),
 // OCR_UPSTREAM and OCR_TOKEN (receipt OCR: the Mac's reader over Tailscale, and its token; POST /ocr answers 503 without them),
+// CIRCLE_API_KEY (Nest v2: when set, the same lookup, shop and mirror also run under /arc, paid in USDC on Arc testnet and settled
+// by Circle's x402 facilitator; v1's routes are unchanged),
 // TURTLE_RPC (Sepolia, defaults to publicnode), LOOKUP_PORT (default 4180). Listens on 127.0.0.1 only;
 // Tailscale Funnel publishes it.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -16,8 +18,8 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
 import { createBitrefill } from './bitrefill.js';
 import { createFaucetApp, serial } from './faucet.js'; // test funds
-import { createLookupApp, localFacilitator, tableBackend } from './lookup.js';
-import { createMirrorApp } from './mirror.js';
+import { circleFacilitator, createLookupApp, localFacilitator, tableBackend } from './lookup.js';
+import { createMirrorApp, mirrorTerms } from './mirror.js';
 import { createOcrProxyApp } from './ocr-proxy.js'; // receipt OCR
 import { createShopApp, RecordedPriceSource } from './shop.js';
 import { CrossmintPriceSource } from './shop-crossmint.js';
@@ -46,11 +48,30 @@ const common = { facilitator, payTo, chainId, token, tokenName: 'Test USDT0 copy
 const app = express();
 app.disable('x-powered-by');
 const crossmintKey = process.env.CROSSMINT_SERVER_KEY;
+const prices = () => crossmintKey ? new CrossmintPriceSource({ key: crossmintKey }) : new RecordedPriceSource();
+
+// Nest v2 under /arc: USDC on Arc testnet, settled by Circle (which pays the gas); fees go to the relayer's address on Arc.
+// Its own quote secret, so a quote made for one chain can never be paid on the other.
+const circleKey = process.env.CIRCLE_API_KEY;
+if (circleKey) {
+  const arc = { facilitator: circleFacilitator(circleKey), payTo, chainId: 5042002, token: '0x3600000000000000000000000000000000000000' as Address,
+    tokenName: 'USDC', tokenVersion: '2' };
+  const arcSecret = createHash('sha256').update(secret).update('arc').digest();
+  const v2 = express();
+  // Bitrefill allows 30 requests a minute in all: 20 for v1's mirror below, 10 for this one.
+  v2.use(createMirrorApp({ ...arc, terms: mirrorTerms('usdc', 'Arc testnet'), bitrefill: createBitrefill(), secret: arcSecret, limitPerMinute: 10,
+    onOrdered: order => console.log(`Arc mirror order ${order.orderId} for ${order.slug} (${order.packageValue}) settled in ${order.transaction}`) }));
+  v2.use(createShopApp({ ...arc, prices: prices(), secret: arcSecret,
+    onOrdered: order => console.log(`Arc shop order ${order.orderId} for ${order.productId} settled in ${order.transaction}`) }));
+  v2.use(createLookupApp({ ...arc, backend: tableBackend,
+    onSettled: (merchant, transaction) => console.log(`Arc lookup ${JSON.stringify(merchant)} settled in ${transaction}`) }));
+  app.use('/arc', v2); // before v1's lookup, whose 404 catch-all would answer /arc/* otherwise
+}
 app.use(createMirrorApp({ ...common, bitrefill: createBitrefill(), secret,
   // Bitrefill allows 30 requests a minute; one quote costs it one detail call (more only on a sign-in), so 20 quotes a minute stays under.
   limitPerMinute: 20,
   onOrdered: order => console.log(`Mirror order ${order.orderId} for ${order.slug} (${order.packageValue}) settled in ${order.transaction}`) }));
-app.use(createShopApp({ ...common, prices: crossmintKey ? new CrossmintPriceSource({ key: crossmintKey }) : new RecordedPriceSource(), secret,
+app.use(createShopApp({ ...common, prices: prices(), secret,
   onOrdered: order => console.log(`Shop order ${order.orderId} for ${order.productId} settled in ${order.transaction}`) }));
 app.use(createFaucetApp({ exclusive, mint: async (to, amount) => { // test funds
   const relayer = createWalletClient({ account: privateKeyToAccount(relayerKey), chain: sepolia, transport: http(rpc, { timeout: 20_000 }) }).extend(publicActions);

@@ -4,7 +4,7 @@ import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { createWalletClient, http, publicActions, type Address, type Chain, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { x402Facilitator } from '@x402/core/facilitator';
-import { x402ResourceServer } from '@x402/core/server';
+import { HTTPFacilitatorClient, x402ResourceServer } from '@x402/core/server';
 import type { FacilitatorClient } from '@x402/core/server';
 import type { SupportedResponse } from '@x402/core/types';
 import { toFacilitatorEvmSigner } from '@x402/evm';
@@ -52,6 +52,7 @@ export const tableBackend: Backend = async merchant => findMerchant(merchant);
 
 export type LookupOptions = {
   facilitator: FacilitatorClient; payTo: Address; chainId: number; token: Address; tokenName: string;
+  tokenVersion?: string; // the token's EIP-712 version: '1' (USD₮0) by default, '2' for Circle's USDC
   backend?: Backend; // defaults to the table
   now?: () => number; limitPerMinute?: number;
   // Called once per lookup that was paid, settled and served.
@@ -91,7 +92,7 @@ export function createLookupApp(options: LookupOptions) {
   };
   // verify → handler (buffered by @x402/express) → settle → response; a failed settle discards the body, so nothing is served unpaid.
   const paywall = paymentMiddleware({ 'GET /lookup': { accepts: [{ scheme: 'exact', network, payTo: options.payTo,
-    price: { amount: LOOKUP_PRICE, asset: options.token, extra: { name: options.tokenName, version: '1', decimals: 6 } },
+    price: { amount: LOOKUP_PRICE, asset: options.token, extra: { name: options.tokenName, version: options.tokenVersion ?? '1', decimals: 6 } },
     maxTimeoutSeconds: 120 }],
     description: 'Who operates a merchant, and which S&P 500 company owns it (name and ticker), if any; the answer names its source. Demo data from a small table today; an unknown merchant is still charged.',
     mimeType: 'application/json' } },
@@ -110,6 +111,10 @@ export function createLookupApp(options: LookupOptions) {
   app.use(failed);
   return app;
 }
+
+// Circle's x402 Facilitator Service (Arc testnet `exact` in USDC): Circle verifies and settles, and pays the gas.
+export const circleFacilitator = (apiKey: string): FacilitatorClient => new HTTPFacilitatorClient({ url: 'https://api.circle.com/v1/facilitator/x402',
+  createAuthHeaders: async () => { const headers = { Authorization: `Bearer ${apiKey}` }; return { verify: headers, settle: headers, supported: headers }; } });
 
 // Verifies and settles in this process with the relayer key, so no hosted facilitator is needed.
 export function localFacilitator(options: { chain: Chain; rpc: string; relayerKey: Hex }): FacilitatorClient {

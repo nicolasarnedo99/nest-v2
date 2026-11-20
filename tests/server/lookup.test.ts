@@ -189,3 +189,35 @@ describe('GET /lookup: paid over x402', () => {
     try { expect((await fetch(`${s.base}/api/status`)).status).toBe(404); } finally { await s.stop(); }
   });
 });
+
+// Nest v2: the same lookup, mounted under /arc on the shared instance, takes Circle's USDC on Arc testnet.
+describe('GET /lookup on Arc (Nest v2)', () => {
+  const ARC = 'eip155:5042002';
+  const USDC = '0x3600000000000000000000000000000000000000';
+  it('asks for USDC on Arc with its EIP-712 version "2"', async () => {
+    const facilitator = { client: { getSupported: async () => ({ kinds: [{ x402Version: 2, scheme: 'exact', network: ARC }], extensions: [], signers: {} }),
+      verify: async () => ({ isValid: false }), settle: async () => ({ success: false }) } };
+    const s = await start(facilitator as never, { chainId: 5042002, token: USDC, tokenName: 'USDC', tokenVersion: '2' });
+    try {
+      const res = await fetch(`${s.base}/lookup?merchant=GITHUB`);
+      expect(res.status).toBe(402);
+      const required = JSON.parse(atob(res.headers.get('payment-required')!));
+      expect(required.accepts[0]).toMatchObject({ scheme: 'exact', network: ARC, asset: USDC, amount: '10000', payTo: PAY_TO,
+        extra: { name: 'USDC', version: '2' } });
+    } finally { await s.stop(); }
+  });
+});
+
+describe('circleFacilitator: Circle x402 Facilitator Service', () => {
+  it('calls Circle with the API key as a bearer token on every endpoint', async () => {
+    const { circleFacilitator } = await import('../../server/lookup.js');
+    const seen: { url: string; auth: string | null }[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      seen.push({ url: String(url), auth: new Headers(init?.headers).get('authorization') });
+      return new Response(JSON.stringify({ kinds: [], extensions: [], signers: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try { await circleFacilitator('TEST_API_KEY:abc:def').getSupported(); } finally { globalThis.fetch = realFetch; }
+    expect(seen[0]).toEqual({ url: 'https://api.circle.com/v1/facilitator/x402/supported', auth: 'Bearer TEST_API_KEY:abc:def' });
+  });
+});

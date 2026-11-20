@@ -99,7 +99,8 @@ export function verifyQuote(token: string, secret: Uint8Array, now: number): Quo
   return { quoteId, productId, priceAed, amount, source, checkedAt, expiresAt };
 }
 
-export type Seller = { facilitator: FacilitatorClient; payTo: Address; chainId: number; token: Address; tokenName: string };
+// tokenVersion is the token's EIP-712 version: '1' (USD₮0) by default, '2' for Circle's USDC.
+export type Seller = { facilitator: FacilitatorClient; payTo: Address; chainId: number; token: Address; tokenName: string; tokenVersion?: string };
 
 export type ShopOptions = Seller & {
   prices: PriceSource; secret: Uint8Array; catalog?: Product[]; now?: () => number; limitPerMinute?: number;
@@ -157,7 +158,7 @@ export function quotedOrder<Q extends { quoteId: string; amount: string }>(selle
   // unless the quote expires in between, which fails closed (no payment is taken).
   const quotedPrice = (context: HTTPRequestContext) => {
     const quote = seller.read(tokenOf(context.adapter.getQueryParam?.('quote')));
-    return { amount: quote.amount, asset: seller.token, extra: { name: seller.tokenName, version: '1', decimals: 6 } };
+    return { amount: quote.amount, asset: seller.token, extra: { name: seller.tokenName, version: seller.tokenVersion ?? '1', decimals: 6 } };
   };
   // One paywall per description, because x402 fixes a route's description per middleware; callers keep descriptions few.
   const paywalls = new Map<string, RequestHandler>();

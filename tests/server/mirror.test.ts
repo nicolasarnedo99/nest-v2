@@ -279,3 +279,18 @@ describe('Bitrefill slugs with underscores', () => {
     expect(SLUG.test('bad slug!')).toBe(false);
   });
 });
+
+// Nest v2 on Arc: same mirror, its note says Arc, and wouldPay is Bitrefill's USDC-on-Base option (WS0 capture, 19 Nov 2026).
+describe('mirror on Arc (Nest v2)', () => {
+  it('names Arc in the note and records Bitrefill\'s USDC on Base as what would be paid', async () => {
+    const { mirrorTerms } = await import('../../server/mirror.js');
+    const terms = mirrorTerms('usdc', 'Arc testnet');
+    expect(terms.note).toBe('Demo purchase on Arc testnet · the card is not issued');
+    expect(terms.wouldPay('2820000')).toEqual({ seller: 'Bitrefill', scheme: 'exact', network: 'eip155:8453',
+      asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', payTo: '0x480CD46E6faDe651a0437DeaddA53D5c8e7D846A', amount: '2820000' });
+    // v1 keeps exactly what it had.
+    const v1 = mirrorTerms();
+    expect(v1.note).toBe(NOTE);
+    expect(v1.wouldPay('1').network).toBe('eip155:42161');
+  });
+});
