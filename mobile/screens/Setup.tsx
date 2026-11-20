@@ -5,7 +5,7 @@ import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions, Pres
 import { Button, Card, LimitRow, LockableScroll, Mark, Panel, Pill, ProgressBar, Slider } from '../ui/kit';
 import { color, radius, type } from '../ui/theme';
 import type { MODELS, ModelId, PickId, ReaderId, Strategies } from '../lib/settings';
-import { ReaderPicker, StrategyPicker } from './Agent';
+import { AddFunds, ReaderPicker, StrategyPicker } from './Agent';
 import { MINIMUM_BUY } from '../../server/money';
 import { short } from './Agent';
 
@@ -123,6 +123,7 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
       <Heading title="Your agent can shop too">Ask in Chat for a gift card, an eSIM or a top-up. The agent on this phone finds it, shows you the price, and pays only when you confirm.</Heading>
       <LimitRow label="Max per purchase" value={strategies.maxOrder} onChange={micro => setLimit('maxOrder', micro)} />
       <View style={s.cap}><Text style={s.capText}>An order above the limit is refused on this phone before anything is signed. The limit is optional.</Text></View>
+      {wallet.address && <AddFunds address={wallet.address} />}
       <View style={s.grow} />
       <Button title="Try it with a sample purchase" onPress={trySample} />
       <Button kind="quiet" title="Finish" onPress={finish} />
