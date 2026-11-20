@@ -62,6 +62,7 @@ import type { Paying } from './lib/steps';
 import { reading, track, type MemoryLog } from './lib/memory';
 import { Chat, EXPIRED, type Ordered, type ShopAgent, type Voice } from './screens/Chat';
 import { readReceiptRemote, lookupOrigin } from './lib/ocr-remote'; // receipt OCR
+import { faucetUrl, requestTestFunds } from './lib/faucet'; // one-tap test funds
 
 // Each pay step leaves its mark, so a result reads: decided, signed on this phone, bought.
 type Payment = Pay;
@@ -645,6 +646,16 @@ export default function App() {
     return readReceiptRemote(fetch, lookupOrigin(agent.endpoint), new Uint8Array(await new File(uri).arrayBuffer()), contentType);
   };
 
+  // One-tap test funds: morty's /arc/faucet, found beside the lookup, sends 5 USDC on Arc; then the balance is read again.
+  const addTestFunds = async () => {
+    if (!wallet.address) throw new Error('The wallet is not open yet');
+    const agent = await resolveAgent(resolveClient, { registry: config.lookup.registry as Address, agentId: BigInt(config.lookup.agentId) })
+      .catch(error => { console.warn('ERC-8004 resolve failed:', error); throw new Error(`Test funds unavailable: could not find ${LOOKUP_HOST}`); });
+    const funds = await requestTestFunds(faucetUrl(agent.endpoint), wallet.address);
+    void readBalance();
+    return funds;
+  };
+
   // Reads a message into an intent. It returns only the intent: nothing here can pay.
   const ask = async (message: string): Promise<Intent> => {
     const model = modelId.current;
@@ -811,9 +822,9 @@ export default function App() {
       {!onboarded ? <Setup step={step} setStep={setStep} models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
         download={{ fraction: progress, loaded: ready, error: loadError, start: () => setLoadRequest(n => n + 1), retry: () => setLoadRequest(n => n + 1) }}
         wallet={{ address: wallet.address ?? undefined, existed: wallet.existed, creating: wallet.creating, loading: wallet.loading, error: wallet.error, create: wallet.create }}
-        strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} openShortcuts={() => Linking.openURL('shortcuts://')} trySample={trySample} finish={finish} /> : <>
+        strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} openShortcuts={() => Linking.openURL('shortcuts://')} trySample={trySample} finish={finish} addTestFunds={addTestFunds} /> : <>
       <Pages onDragStart={() => { setSwiping(true); setTimeout(() => setSwiping(false), 1500); }} onPage={page => { setSwiping(false); if (page !== 1) Keyboard.dismiss(); if (page === 0) void readBalance(); moveTour({ page }); }}
-        left={<Page title="Portfolio"><Portfolio entries={results} balance={balance} address={wallet.address} walletError={wallet.error} spent={spent} /></Page>}
+        left={<Page title="Portfolio"><Portfolio entries={results} balance={balance} address={wallet.address} walletError={wallet.error} spent={spent} addTestFunds={addTestFunds} /></Page>}
         right={<Page title="Activity"><Activity items={results} logNote={logNote} onOpen={setOpenEntry} /></Page>}
         middle={<Chat key={chatKey} model={loadError ? { state: 'error', message: loadError } : ready ? { state: 'ready' } : { state: 'loading' }} loadHistory={loadChat} saveHistory={keepChat} ask={ask} voice={voice} hear={hear} shop={shop} order={order}
           bitrefill={bitrefill} mirror={mirror} orderMirror={orderMirror} notePayment={notePayment} readReceipt={readReceipt} // receipt OCR
@@ -826,7 +837,7 @@ export default function App() {
       {sheet === 'settings' && <Sheet title="Settings" onClose={closeSheet}>
         <Agent models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
           status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts}
-          onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={wallet.address}
+          onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={wallet.address} addTestFunds={addTestFunds}
           agentLeft={agentLeftToday} />
       </Sheet>}
       </>}

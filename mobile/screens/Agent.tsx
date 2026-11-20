@@ -16,11 +16,22 @@ export const short = (address: string) => `${address.slice(0, 6)}…${address.sl
 
 // Circle's faucet sends test USDC on Arc testnet. The share sheet copies the address first, then the faucet opens to paste it.
 const FAUCET = 'https://faucet.circle.com';
-export function AddFunds({ address }: { address: string }) {
+// One tap asks morty for 5 test USDC on Arc. If that fails (the supply is empty, or this wallet already had some today),
+// it says why and offers Circle's faucet, where you choose Arc Testnet and paste the address.
+export function AddFunds({ address, add }: { address: string; add(): Promise<{ amount: string }> }) {
+  const [state, setState] = useState<{ adding: true } | { added: string } | { error: string } | null>(null);
+  const tap = () => { setState({ adding: true }); add().then(({ amount }) => setState({ added: amount }), error => setState({ error: error instanceof Error ? error.message : String(error) })); };
+  const adding = state !== null && 'adding' in state;
   return (
     <View style={s.funds}>
-      <Button kind="secondary" title="Add test funds" onPress={() => void Share.share({ message: address }).then(() => Linking.openURL(FAUCET))} />
-      <Text style={s.small}>Choose Arc Testnet and paste your address</Text>
+      <Button kind="secondary" title={adding ? 'Adding…' : 'Add test funds'} disabled={adding} onPress={tap} />
+      {state && 'added' in state && <Text style={s.small}>Added {state.added} test USDC on Arc testnet</Text>}
+      {state && 'error' in state && <>
+        <Text style={s.small}>{state.error}</Text>
+        <Pressable accessibilityRole="link" onPress={() => void Share.share({ message: address }).then(() => Linking.openURL(FAUCET))}>
+          <Text style={s.link}>Use Circle's faucet instead: choose Arc Testnet and paste your address</Text>
+        </Pressable>
+      </>}
     </View>
   );
 }
@@ -100,8 +111,8 @@ function AgentBudgetRow({ strategies, setLimit, left }: { strategies: Strategies
   </>;
 }
 
-export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft }: {
-  models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null;
+export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds }: {
+  models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null; addTestFunds(): Promise<{ amount: string }>;
   strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void;
   onReplaySetup(): void; onClearChat(): void; onStartOver(): Promise<void>; memory: MemoryLog | null;
 }) {
@@ -146,7 +157,7 @@ export function Agent({ models, modelChoice, choose, choiceDisabled, status, str
         <View style={[s.row, s.last]}>
           <Text style={s.label}>Wallet · Arc testnet</Text>
           <Text style={s.value}>{address ? short(address) : 'Opening the wallet…'}</Text>
-          {address && <AddFunds address={address} />}
+          {address && <AddFunds address={address} add={addTestFunds} />}
         </View>
       </Card>
 
@@ -197,6 +208,7 @@ const s = StyleSheet.create({
   chevron: { fontSize: type.body, color: color.text },
   off: { opacity: 0.4 },
   funds: { gap: 6 },
+  link: { fontSize: type.small, color: color.primary, fontWeight: '600' },
 });
 
 // Two taps, so the history is not wiped by accident; App remounts the chat, so it empties at once.

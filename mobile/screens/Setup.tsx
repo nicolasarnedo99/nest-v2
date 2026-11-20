@@ -13,11 +13,11 @@ const WELCOME = [['Your AI', 'A local AI model running on this phone'], ['Your w
   ['Your data', 'Private to you: model, key and activity stay here']] as const;
 const STEPS = 7;
 
-export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, wallet, strategies, setShare, setLimit, setPick, setReceipts, openShortcuts, trySample, finish }: {
+export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, wallet, strategies, setShare, setLimit, setPick, setReceipts, openShortcuts, trySample, finish, addTestFunds }: {
   step: number; setStep(step: number): void; models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean;
   download: { fraction: number | null; loaded: boolean; error: string | null; start(): void; retry(): void };
   wallet: { address?: string; existed: boolean; creating: boolean; loading: boolean; error: string | null; create(): void };
-  strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void; openShortcuts(): void; trySample(): void; finish(): void;
+  strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void; openShortcuts(): void; trySample(): void; finish(): void; addTestFunds(): Promise<{ amount: string }>;
 }) {
   const { width } = useWindowDimensions();
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -142,7 +142,7 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
       <Heading title="Your agent can shop too">Ask in Chat for a gift card, an eSIM or a top-up. The agent on this phone finds it, shows you the price, and pays only when you confirm.</Heading>
       <LimitRow label="Max per purchase" value={strategies.maxOrder} onChange={micro => setLimit('maxOrder', micro)} />
       <View style={s.cap}><Text style={s.capText}>An order above the limit is refused on this phone before anything is signed. The limit is optional.</Text></View>
-      {wallet.address && <AddFunds address={wallet.address} />}
+      {wallet.address && <AddFunds address={wallet.address} add={addTestFunds} />}
       <View style={s.grow} />
       <Button title="Try it with a sample purchase" onPress={trySample} />
       <Button kind="quiet" title="Finish" onPress={finish} />

@@ -19,8 +19,8 @@ const C = 2 * Math.PI * R;
 const GAP = 3; // points of white between slices, so neighbours never run together
 const MID = SIZE / 2;
 
-export function Portfolio({ entries, balance, address, walletError, spent }: {
-  entries: Entry[]; balance: Balance; address?: string | null; walletError: string | null; spent: bigint | null;
+export function Portfolio({ entries, balance, address, walletError, spent, addTestFunds }: {
+  entries: Entry[]; balance: Balance; address?: string | null; walletError: string | null; spent: bigint | null; addTestFunds(): Promise<{ amount: string }>;
 }) {
   const { total, slices } = portfolio(entries);
   const arcs = donutArcs(slices.map(slice => slice.share), C, GAP);
@@ -76,7 +76,7 @@ export function Portfolio({ entries, balance, address, walletError, spent }: {
                 </Pressable>}
               </>}
         </View>
-        {address && !walletError && <View style={s.funds}><AddFunds address={address} /></View>}
+        {address && !walletError && <View style={s.funds}><AddFunds address={address} add={addTestFunds} /></View>}
       </Card>
     </View>
   );
