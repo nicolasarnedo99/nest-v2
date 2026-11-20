@@ -28,3 +28,9 @@ export async function resolveAgent(client: { readContract: PublicClient['readCon
   if (wallet === zeroAddress) throw new Error('Agent has no wallet');
   return { endpoint, wallet };
 }
+
+// Nest v2's sellers run under /arc on the same host as v1's, whose URLs the agents register: https://host/lookup is https://host/arc/lookup.
+export function arcEndpoint(endpoint: string): string {
+  const url = new URL(endpoint);
+  return `${url.origin}/arc${url.pathname === '/' ? '' : url.pathname}${url.search}`;
+}

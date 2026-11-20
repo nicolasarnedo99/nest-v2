@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseRegistration, resolveAgent } from '../../mobile/lib/registry.js';
+import { arcEndpoint, parseRegistration, resolveAgent } from '../../mobile/lib/registry.js';
 
 // The real tokenURI of agent #11438, read from the Sepolia Identity Registry after Task 8.
 const FIXTURE = readFileSync(new URL('./fixtures/lookup-agent-uri.txt', import.meta.url), 'utf8');
@@ -46,5 +46,17 @@ describe('resolveAgent', () => {
   it('refuses an agent whose wallet is the zero address', async () => {
     const readContract = (async (args: any) => args.functionName === 'tokenURI' ? FIXTURE : '0x0000000000000000000000000000000000000000') as any;
     await expect(resolveAgent({ readContract }, { registry: '0x8004A818BFB912233c491871b3d84c89A494BD9e', agentId: 11438n })).rejects.toThrow('Agent has no wallet');
+  });
+});
+
+describe('arcEndpoint: Nest v2 runs under /arc on the host the agent registered', () => {
+  it('inserts /arc right after the origin, keeping the path and query', () => {
+    expect(arcEndpoint('https://morty.tail73d5db.ts.net/lookup')).toBe('https://morty.tail73d5db.ts.net/arc/lookup');
+    expect(arcEndpoint('https://morty.tail73d5db.ts.net/mirror/bitrefill')).toBe('https://morty.tail73d5db.ts.net/arc/mirror/bitrefill');
+    expect(arcEndpoint('https://host.example:8443/shop?x=1')).toBe('https://host.example:8443/arc/shop?x=1');
+  });
+  it('gives the bare /arc prefix for an endpoint at the root', () => {
+    expect(arcEndpoint('https://host.example')).toBe('https://host.example/arc');
+    expect(arcEndpoint('https://host.example/')).toBe('https://host.example/arc');
   });
 });

@@ -34,12 +34,14 @@ describe('paySteps: the x402 exchange of an order, step by step', () => {
   const PAY_TO = '0x1111111111111111111111111111111111112222';
   const TX = `0x${'ab'.repeat(32)}`;
   const shop = (extra: object = {}) => ({ state: 'paying', productId: 'p1', title: 'AirPods', priceAed: '999.00', amount: '272000000', source: 'recorded', ...extra }) as unknown as Order;
-  const asked = { payTo: PAY_TO, scheme: 'exact', network: 'eip155:11155111' };
+  const asked = { payTo: PAY_TO, scheme: 'exact', network: 'eip155:5042002' };
   const states = (order: Order) => paySteps(order).map(step => step.state);
 
   it('names the 402 the seller sent, with the real amount, payTo, network and scheme', () => {
     expect(paySteps(shop(asked))[0]).toEqual({ key: 'asked', state: 'done',
-      text: 'Asked the Nest demo shop → 402 Payment Required: 272.00 USD₮0 to 0x1111…2222 on Sepolia (scheme exact)' });
+      text: 'Asked the Nest demo shop → 402 Payment Required: 272.00 USDC to 0x1111…2222 on Arc testnet (scheme exact)' });
+    // An order paid before the move to Arc recorded Sepolia, and keeps its USD₮0.
+    expect(paySteps(shop({ ...asked, network: 'eip155:11155111' }))[0].text).toBe('Asked the Nest demo shop → 402 Payment Required: 272.00 USD₮0 to 0x1111…2222 on Sepolia (scheme exact)');
     expect(paySteps(shop({ ...asked, network: 'eip155:1' }))[0].text).toContain('on eip155:1 (scheme exact)'); // an unknown network is shown as is
   });
 
@@ -57,20 +59,20 @@ describe('paySteps: the x402 exchange of an order, step by step', () => {
 
   it('fails the step the order stopped at, and skips the ones after', () => {
     expect(states(shop({ error: 'Refused to pay: payTo' }))).toEqual(['failed', 'skipped', 'skipped']);
-    expect(paySteps(shop({ error: 'Order interrupted, it may have been paid, check Etherscan' }))[0].text).toBe('Asked the Nest demo shop → no payment terms recorded');
+    expect(paySteps(shop({ error: 'Order interrupted, it may have been paid, check the explorer' }))[0].text).toBe('Asked the Nest demo shop → no payment terms recorded');
     expect(states(shop({ ...asked, error: 'Refused to pay: amount' }))).toEqual(['done', 'failed', 'skipped']);
-    expect(states(shop({ ...asked, signed: true, error: 'Order interrupted, it may have been paid, check Etherscan' }))).toEqual(['done', 'done', 'failed']);
+    expect(states(shop({ ...asked, signed: true, error: 'Order interrupted, it may have been paid, check the explorer' }))).toEqual(['done', 'done', 'failed']);
   });
 
   it('shows what an older entry recorded: a finished order was asked and signed, without the terms it did not keep', () => {
     const old = paySteps(shop({ state: 'done', transaction: TX }));
     expect(old.map(step => step.state)).toEqual(['done', 'done', 'done']);
-    expect(old[0].text).toBe('Asked the Nest demo shop → 402 Payment Required: 272.00 USD₮0');
+    expect(old[0].text).toBe('Asked the Nest demo shop → 402 Payment Required: 272.00 USDC');
   });
 
-  it('names the Sepolia mirror for a Bitrefill purchase', () => {
+  it('names the Bitrefill mirror for a Bitrefill purchase', () => {
     const bitrefill = { state: 'paying', seller: 'bitrefill', productId: 'noon', title: 'Noon', packageValue: '10 AED', priceUsd: '2.82', amount: '2820000', wouldPay: {} } as unknown as Order;
-    expect(paySteps({ ...bitrefill, ...asked } as Order)[0].text).toBe('Asked the Sepolia mirror → 402 Payment Required: 2.82 USD₮0 to 0x1111…2222 on Sepolia (scheme exact)');
+    expect(paySteps({ ...bitrefill, ...asked } as Order)[0].text).toBe('Asked the Bitrefill mirror → 402 Payment Required: 2.82 USDC to 0x1111…2222 on Arc testnet (scheme exact)');
   });
 });
 
@@ -118,9 +120,16 @@ describe('paySteps: the invest after an order', () => {
 });
 
 describe('wouldPayLine', () => {
-  it('says where Bitrefill would be paid on Arbitrum, never that it was', () => {
-    expect(wouldPayLine({ seller: 'Bitrefill', scheme: 'exact', network: 'eip155:42161', asset: '0xFd08', payTo: '0x480CD46E6faDe651a0437DeaddA53D5c8e7D846A', amount: '2820000' }))
+  const would = { seller: 'Bitrefill', scheme: 'exact', payTo: '0x480CD46E6faDe651a0437DeaddA53D5c8e7D846A', amount: '2820000' };
+  it('says where Bitrefill would be paid in USDC on Base (v2), never that it was', () => {
+    expect(wouldPayLine({ ...would, network: 'eip155:8453', asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' }))
+      .toBe('On Base this would be paid to Bitrefill (0x480C…846A) in USDC');
+  });
+  it('names the token from the asset: USD₮0 on Arbitrum for an older entry, the address when it is unknown', () => {
+    expect(wouldPayLine({ ...would, network: 'eip155:42161', asset: '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9' }))
       .toBe('On Arbitrum this would be paid to Bitrefill (0x480C…846A) in USD₮0');
+    expect(wouldPayLine({ ...would, network: 'eip155:5042002', asset: '0x2222222222222222222222222222222222222222' }))
+      .toBe('On Arc testnet this would be paid to Bitrefill (0x480C…846A) in 0x2222…2222');
   });
 });
 
@@ -159,7 +168,7 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
     const [decide, lookup, owner, category, buy] = steps;
     expect(decide!.title).toBe('No listed company');
     expect(decide!.detail).toBe('1.00 s · Qwen3 1.7B, fine-tuned'); // the lookup named the operator, so the model's guess is dropped
-    expect(lookup).toEqual({ key: 'lookup', state: 'done', title: 'Paid the lookup · 0.01 USD₮0', detail: 'agent #11438 · x402 · demo data', transaction: LOOKUP_TX });
+    expect(lookup).toEqual({ key: 'lookup', state: 'done', title: 'Paid the lookup · 0.01 USDC', detail: 'agent #11438 · x402 · demo data', transaction: LOOKUP_TX });
     expect(owner).toEqual({ key: 'owner', state: 'done', title: 'Not a listed company', detail: 'operated by Delivery Hero' });
     expect(category).toEqual({ key: 'category', state: 'done', title: 'Food delivery → its leader, Uber', detail: 'matched on this phone · score 0.82' });
     expect(buy!.title).toBe('Bought 4.00 of Uber');
@@ -175,7 +184,7 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
 
   it('runs live: the lookup spins with the buy greyed out after it, then the buy spins', () => {
     expect(t({}).map(step => [step.key, step.state])).toEqual([['decide', 'done'], ['lookup', 'active'], ['buy', 'pending']]);
-    expect(t({ lookup: { state: 'paying' } })[1]!.title).toBe('Paying the lookup · 0.01 USD₮0');
+    expect(t({ lookup: { state: 'paying' } })[1]!.title).toBe('Paying the lookup · 0.01 USDC');
     expect(t({ company: 'Apple' })[1]).toEqual({ key: 'buy', state: 'active', title: 'Buying Apple', detail: 'about to sign on this phone' });
     expect(t({ company: 'Apple', pay: { state: 'mining', value: '4' } })[1]).toEqual({ key: 'buy', state: 'active', title: 'Buying 4.00 of Apple', detail: 'waiting for Arc testnet to include it' });
   });
@@ -219,13 +228,14 @@ describe('orderTimeline: an order in the entry sheet, found → paid → investe
   it('says what was found and paid in two headlines, with the transaction on the paid step', () => {
     expect(orderTimeline({ order: bitrefill() })).toEqual([
       { key: 'found', state: 'done', title: 'Found on Bitrefill', detail: '1 ZAR · 0.07 USD, checked 2026-11-20' },
-      { key: 'paid', state: 'done', title: 'Paid 0.07 USD₮0', detail: 'x402 · agent #11442 · signed on this phone', transaction: TX },
+      { key: 'paid', state: 'done', title: 'Paid 0.07 USDC', detail: 'x402 · agent #11442 · signed on this phone', transaction: TX },
     ]);
+    expect(orderTimeline({ order: bitrefill({ network: 'eip155:11155111' }) })[1]!.title).toBe('Paid 0.07 USD₮0'); // paid on Sepolia before the move
   });
   it('shows a failed order as its error, and an unsettled one as paying', () => {
     expect(orderTimeline({ order: bitrefill({ state: 'paying', error: 'Order unavailable' }) })[1]).toMatchObject({ state: 'failed', title: 'Order unavailable' });
     expect(orderTimeline({ order: bitrefill({ state: 'paying', signed: true, transaction: undefined }) })[1])
-      .toEqual({ key: 'paid', state: 'active', title: 'Paying 0.07 USD₮0', detail: "signed, waiting for the seller's settlement" });
+      .toEqual({ key: 'paid', state: 'active', title: 'Paying 0.07 USDC', detail: "signed, waiting for the seller's settlement" });
   });
   it('adds the invest as its own step, with the gas the wallet paid in USDC on Arc', () => {
     const steps = orderTimeline({ order: bitrefill(), invest: { company: 'Apple', reason: 'leader', of: 'Phones and computers' },

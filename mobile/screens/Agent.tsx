@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, LimitRow, Slider } from '../ui/kit';
 import { color, radius, space, type } from '../ui/theme';
-import { PICKS, READERS, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
+import { DEFAULT_MAX_DAY, PICKS, READERS, agentBudget, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
 import { MINIMUM_BUY } from '../../server/money';
 import { money } from '../lib/holdings';
 import { gb, type MemoryLog } from '../lib/memory';
@@ -92,9 +92,17 @@ export function StrategyPicker({ pick = 'leader', setPick }: { pick?: PickId; se
   );
 }
 
-export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address }: {
-  models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null;
-  strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void;
+// The chat agent's daily budget for orders and paid lookups, with what is left of it today (null when the spend file is unreadable).
+function AgentBudgetRow({ strategies, setLimit, left }: { strategies: Strategies; setLimit(key: 'maxDay', micro: string | null): void; left: bigint | null }) {
+  return <>
+    <LimitRow label="Agent budget per day" value={strategies.maxDay} none={`Default ${limitText(DEFAULT_MAX_DAY)}`} onChange={micro => setLimit('maxDay', micro)} />
+    <Text style={s.small}>{left === null ? 'What is left today is unavailable' : `${money(left)} of ${money(agentBudget(strategies))} USDC left today`}. Shop orders, Bitrefill orders and paid lookups count toward it.</Text>
+  </>;
+}
+
+export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft }: {
+  models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null;
+  strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void;
   onReplaySetup(): void; onClearChat(): void; onStartOver(): Promise<void>; memory: MemoryLog | null;
 }) {
   return (
@@ -115,6 +123,7 @@ export function Agent({ models, modelChoice, choose, choiceDisabled, status, str
           <Text style={s.small}>Chat orders invest too. At least 0.10 a buy.</Text>
           <LimitRow label="Max per stock buy" value={strategies.maxBuy} least={MINIMUM_BUY} onChange={micro => setLimit('maxBuy', micro)} />
           <LimitRow label="Max per purchase" value={strategies.maxOrder} onChange={micro => setLimit('maxOrder', micro)} />
+          <AgentBudgetRow strategies={strategies} setLimit={setLimit} left={agentLeft} />
         </View>
       </Card>
 

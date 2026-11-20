@@ -44,7 +44,7 @@ type Package = BitrefillItem['packages'][number];
 type BSheet = { item: BitrefillItem; packages: Package[]; chosen: number; notice?: string } & (
   { state: 'loading' | 'pick' | 'quoting' } | { state: 'confirm'; agent: ShopAgent; quote: MirrorQuote } | { state: 'error'; error: string });
 const KIND = { giftcard: 'Gift card', esim: 'eSIM', topup: 'Top-up' } as const;
-const NOT_ISSUED = 'Demo purchase on Sepolia · the card is not issued';
+const NOT_ISSUED = 'Demo purchase on Arc testnet · the card is not issued';
 const NOT_REGISTERED = 'Bitrefill seller not registered yet';
 
 const text = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -194,7 +194,7 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
     confirming.current = true;
     const { product, agent, quote } = sheet;
     setSheet(null);
-    const [id, started] = startRun(`Buy ${product.title} · ${money(BigInt(quote.quote.amount))} USD₮0`);
+    const [id, started] = startRun(`Buy ${product.title} · ${money(BigInt(quote.quote.amount))} USDC`);
     requote.current.set(id, () => void getQuote(product));
     let entered = false;
     try {
@@ -230,7 +230,7 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
     confirming.current = true;
     const { item, packages, chosen, agent, quote } = bsheet;
     setBsheet(null);
-    const [id, started] = startRun(`Buy ${item.name} · ${money(BigInt(quote.quote.amount))} USD₮0`);
+    const [id, started] = startRun(`Buy ${item.name} · ${money(BigInt(quote.quote.amount))} USDC`);
     requote.current.set(id, () => void quoteBitrefill({ item, packages, chosen, state: 'pick' }));
     let entered = false;
     try {
@@ -392,10 +392,10 @@ function BitrefillSheet({ sheet, onPick, onQuote, onConfirm, onClose }: {
         </>}
         {sheet.state === 'quoting' && <Text style={s.muted}>Checking the price with Bitrefill…</Text>}
         {q && <Card style={s.step}>
-          <Text style={s.total}>{money(BigInt(q.amount))} USD₮0</Text>
+          <Text style={s.total}>{money(BigInt(q.amount))} USDC</Text>
           <Text style={s.muted}>{packageLabel(q.packageValue, q.packageCurrency)} · {q.priceUsd} USD at Bitrefill</Text>
           <Text style={s.muted}>Price checked with Bitrefill just now</Text>
-          <Text style={s.muted}>{quoted && wouldPayLine(quoted.wouldPay)}; here it is a demo purchase on Sepolia · the card is not issued</Text>
+          <Text style={s.muted}>{quoted && wouldPayLine(quoted.wouldPay)}; here it is a demo purchase on Arc testnet · the card is not issued</Text>
         </Card>}
         {sheet.state === 'error' && <Text style={s.error}>{sheet.error}</Text>}
         {sheet.state === 'confirm' && <>
@@ -416,7 +416,7 @@ function ProductCard({ product, onBuy, disabled }: { product: ShopProduct; onBuy
   return (
     <Card style={s.product}>
       <Text style={s.title}>{product.title}</Text>
-      <Text style={s.price}>AED {product.priceAed} <Text style={s.muted}>≈ {Number(product.approxUsdt).toFixed(2)} USD₮0</Text></Text>
+      <Text style={s.price}>AED {product.priceAed} <Text style={s.muted}>≈ {Number(product.approxUsdt).toFixed(2)} USDC</Text></Text>
       <Text style={s.muted}>{product.verified ? `recorded price, Amazon.ae, ${product.recordedAt}` : 'sample price'}</Text>
       <Button kind="secondary" title="Buy" disabled={disabled} onPress={onBuy} />
     </Card>
@@ -438,8 +438,8 @@ function OrderSheet({ sheet, onConfirm, onRequote, onClose }: {
         {sheet.notice && <Text style={s.error}>{sheet.notice}</Text>}
         {sheet.state === 'quoting' && <Text style={s.muted}>Getting the price…</Text>}
         {quote && <Card style={s.step}>
-          <Text style={s.total}>{money(BigInt(quote.amount))} USD₮0</Text>
-          <Text style={s.muted}>AED {quote.priceAed} at 3.6725 AED = 1 USD₮0</Text>
+          <Text style={s.total}>{money(BigInt(quote.amount))} USDC</Text>
+          <Text style={s.muted}>AED {quote.priceAed} at 3.6725 AED = 1 USDC</Text>
           <Text style={s.muted}>{source(quote)}</Text>
           <Text style={s.muted}>Demo order, not shipped</Text>
         </Card>}

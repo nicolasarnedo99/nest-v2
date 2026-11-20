@@ -24,16 +24,17 @@ import { File, Paths } from 'expo-file-system';
 import { checkOrder } from './lib/pay';
 import { buildOrder, buyCall, buyFees, onSeller } from './lib/order';
 import { brandIndex, explain, placeMerchant, type BrandIndex, type BrandTable } from './lib/merchant';
-import { MAX_FEE, spend, spentToday, type Store } from './lib/budget';
+import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget';
 import { parseLog, receivedEntry, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
-import { LookupFailed, OrderFailed, paidLookup, paidOrder, walletSigner, type Requirement } from './lib/x402';
+import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, walletSigner, type Requirement } from './lib/x402';
 import { orderUrl, type ShopQuote } from './lib/shop';
 import { mirrorOrderUrl, packageLabel, paidMirrorOrder, type MirrorQuote } from './lib/mirror';
 import { BitrefillSession } from './lib/bitrefill';
 import { CHAT_SYSTEM, chatResponseFormat, honest, parseIntent, type Intent } from './lib/chat';
-import { resolveAgent } from './lib/registry';
+import { arcEndpoint, resolveAgent } from './lib/registry';
+import { retryBusy } from './lib/rpc';
 import { formatMicro, parseAmount } from '../server/money';
-import { MODELS, onboardedFor, parseSettings, type ModelId, type PickId, type Strategies, type ReaderId } from './lib/settings';
+import { MODELS, agentBudget, onboardedFor, parseSettings, type ModelId, type PickId, type Strategies, type ReaderId } from './lib/settings';
 import { amountFor, amountForOrder } from './lib/strategy';
 import { investedIn } from './lib/bought';
 import { tapFromIntent } from './lib/tap';
@@ -72,6 +73,11 @@ type SheetName = 'settings'; // the portfolio and activity are pages beside the 
 // What was spent today, shown in the settings sheet: a small JSON file in Documents.
 const spentFile = new File(Paths.document, 'turtle-spent.json');
 const budget: Store = { read: () => spentFile.exists ? spentFile.textSync() : null, write: text => spentFile.writeSync(text) };
+// What the chat agent spent today on orders and lookups, against its daily budget (Settings): its own file, so savings buys never use it up.
+const agentFile = new File(Paths.document, 'agent-spent.json');
+const agentStore: Store = { read: () => agentFile.exists ? agentFile.textSync() : null, write: text => agentFile.writeSync(text) };
+// The wallet pays x402 in config.chain's token only: USDC on Arc testnet, signed as its own EIP-712 domain.
+const X402 = chainTerms(config.chain);
 
 // What the results list showed, so it survives closing the app: a record only, never read to decide or pay.
 const logFile = new File(Paths.document, 'activity.json');
@@ -88,8 +94,10 @@ const tourFile = new File(Paths.document, 'tour.json');
 const SDK_MODELS = { QWEN3_5_2B_MULTIMODAL_Q4_K_M, QWEN3_5_0_8B_MULTIMODAL_Q4_K_M, LLAMA_3_2_1B_INST_Q4_0, GEMMA4_2B_MULTIMODAL_Q4_K_M };
 
 // Read-only on Arc testnet: the wallet balance (portfolio and settings), the base fee before a buy and its receipt after.
+// Each of those reads is tried once more when Arc answers -32014 (retryBusy).
 const arcClient = createPublicClient({ chain: arcTestnet, transport: http('https://rpc.testnet.arc.io', { timeout: 10_000 }) });
 // Read-only on Sepolia: the lookup's ERC-8004 agent (endpoint and payTo) before each lookup; the registry stays there.
+// The agents register v1's URLs; Nest v2 calls the same host under /arc (arcEndpoint), where it pays USDC on Arc.
 // One attempt: viem's default 3 retries would hold the tap queue for ~80 s when the RPC is down.
 const resolveClient = createPublicClient({ chain: sepolia, transport: http('https://ethereum-sepolia-rpc.publicnode.com', { timeout: 10_000, retryCount: 0 }) });
 const LOOKUP_HOST = `ERC-8004 agent #${config.lookup.agentId} on Sepolia`;
@@ -190,7 +198,9 @@ export default function App() {
     const next: Strategies = receipts === 'own' ? rest : { ...rest, receipts };
     strategiesNow.current = next; setStrategies(next); save(modelChoice, next);
   };
-  const setLimit = (key: 'maxBuy' | 'maxOrder', micro: string | null) => {
+  // The agent's budget for orders and lookups, read when each one is counted, so a change in Settings applies to the next.
+  const agentBudgetNow = () => ({ store: agentStore, cap: agentBudget(strategiesNow.current) });
+  const setLimit = (key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null) => {
     const { [key]: _old, ...rest } = strategiesNow.current;
     const next = micro === null ? rest : { ...rest, [key]: micro };
     strategiesNow.current = next; setStrategies(next); save(modelChoice, next);
@@ -202,7 +212,7 @@ export default function App() {
   const startOver = async () => {
     if (busyRef.current || queued > 0) throw new Error('Nest is still working on a payment; try again when it ends');
     await wallet.remove();
-    for (const file of [logFile, chatFile, spentFile, settingsFile, tourFile]) if (file.exists) file.delete();
+    for (const file of [logFile, chatFile, spentFile, agentFile, settingsFile, tourFile]) if (file.exists) file.delete();
     setWiped(true);
   };
   const [step, setStep] = useState(0);
@@ -322,7 +332,7 @@ export default function App() {
       const { order, typed } = buildOrder({ chain: config.chain, buyer, company: index, eventId, value: amount, nowSeconds });
       checkOrder(typed, { buyer, value: amount, chain: config.chain, nowSeconds });
       // Read before anything is counted or signed, so an unreachable Arc fails the buy cleanly.
-      const fees = buyFees((await arcClient.getBlock()).baseFeePerGas ?? 0n);
+      const fees = buyFees((await retryBusy(() => arcClient.getBlock())).baseFeePerGas ?? 0n);
       spent = spend(budget, amount);
       const signature = await wallet.extension().signTypedData({ domain: typed.domain, types: typed.types, message: typed.message });
       if (typeof signature !== 'string') throw new Error('The wallet returned no signature');
@@ -333,7 +343,7 @@ export default function App() {
       const transaction = sent.hash;
       setPay(id, { state: 'mining', transaction, value });
       // Arc includes a transaction in about 2 s and it is final then; give up showing it after a minute.
-      const receipt = await arcClient.waitForTransactionReceipt({ hash: transaction as Hex, timeout: 60_000 })
+      const receipt = await retryBusy(() => arcClient.waitForTransactionReceipt({ hash: transaction as Hex, timeout: 60_000 }))
         .catch((error: { shortMessage?: string; message?: string }) => {
           throw new Error(`Sent as transaction ${transaction}, but no receipt after a minute: ${error.shortMessage ?? error.message ?? String(error)}`); });
       // Gas is paid in USDC with 18 decimals, as Arc's native token.
@@ -438,9 +448,9 @@ export default function App() {
         if (!agent) setLookup(id, { state: 'paying', error: `Lookup unavailable: could not resolve agent #${config.lookup.agentId}` });
         else {
           try {
-            found = await paidLookup({ url: agent.endpoint, merchant: name, budget,
+            found = await paidLookup({ url: arcEndpoint(agent.endpoint), merchant: name, budget, agentBudget: agentBudgetNow(),
               signer: walletSigner(wallet.address, data => wallet.extension().signTypedData(data)),
-              expected: { network: `eip155:${config.chain.chainId}`, asset: config.chain.token, maxAmount: MAX_FEE, payTo: agent.wallet } });
+              expected: { ...X402, maxAmount: MAX_FEE, payTo: agent.wallet } });
           } catch (error) {
             setLookup(id, { state: 'paying', error: error instanceof LookupFailed ? error.message : `Lookup unavailable: ${String(error)}` });
           }
@@ -556,7 +566,7 @@ export default function App() {
     const read = ++balanceRead.current;
     try {
       // USDC's ERC-20 interface on Arc (6 decimals), the same balance that pays gas.
-      const value = await arcClient.readContract({ address: config.chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [wallet.address as `0x${string}`] });
+      const value = await retryBusy(() => arcClient.readContract({ address: config.chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [wallet.address as `0x${string}`] }));
       if (read !== balanceRead.current) return;
       setBalance({ value, at: Date.now() });
       const previous = lastBalance.current?.address === wallet.address ? lastBalance.current.value : undefined;
@@ -645,9 +655,10 @@ export default function App() {
     return honest(parseIntent(final.contentText), message);
   };
 
-  // The demo shop's endpoint and wallet, resolved once per app run; a failure is not kept, so the next message tries again.
+  // The demo shop's endpoint (v2's, under /arc) and wallet, resolved once per app run; a failure is not kept, so the next message tries again.
   const shopAgent = useRef<Promise<ShopAgent> | null>(null);
   const shop = () => shopAgent.current ??= resolveAgent(resolveClient, { registry: config.shop.registry as Address, agentId: BigInt(config.shop.agentId) })
+    .then(agent => ({ ...agent, endpoint: arcEndpoint(agent.endpoint) }))
     .catch(error => {
       console.warn('ERC-8004 resolve failed:', error);
       shopAgent.current = null;
@@ -659,6 +670,7 @@ export default function App() {
   const mirror = () => {
     if (!MIRROR) return Promise.reject(new Error('Bitrefill seller not registered yet'));
     return mirrorAgent.current ??= resolveAgent(resolveClient, { registry: MIRROR.registry as Address, agentId: BigInt(MIRROR.agentId) })
+      .then(agent => ({ ...agent, endpoint: arcEndpoint(agent.endpoint) }))
       .catch(error => {
         console.warn('ERC-8004 resolve failed:', error);
         mirrorAgent.current = null;
@@ -720,7 +732,7 @@ export default function App() {
     try {
       const { order: answer, amount, transaction } = await paidOrder({ url: orderUrl(agent.endpoint, token), timeoutMs: 90_000,
         signer: walletSigner(wallet.address, data => wallet.extension().signTypedData(data)),
-        expected: { network: `eip155:${config.chain.chainId}`, asset: config.chain.token, maxAmount: BigInt(quote.amount), payTo: agent.wallet }, ...(strategiesNow.current.maxOrder ? { maxOrder: BigInt(strategiesNow.current.maxOrder) } : {}),
+        expected: { ...X402, maxAmount: BigInt(quote.amount), payTo: agent.wallet }, agentBudget: agentBudgetNow(), ...(strategiesNow.current.maxOrder ? { maxOrder: BigInt(strategiesNow.current.maxOrder) } : {}),
         fetch: (input, init) => fetch(input, init).then(response => { status = response.status; return response; }), ...watch });
       update({ ...current, state: 'done', orderId: answer.orderId, amount: amount.toString(), ...(transaction ? { transaction } : {}) });
       investing = true;
@@ -735,7 +747,7 @@ export default function App() {
     } finally { if (!investing) { busyRef.current = false; setBusy(false); } }
   };
 
-  // Only Confirm in the Bitrefill sheet calls this: the shop order's rules, paid to the mirror agent's wallet on Sepolia. Bitrefill is never paid.
+  // Only Confirm in the Bitrefill sheet calls this: the shop order's rules, paid to the mirror agent's wallet in USDC on Arc. Bitrefill is never paid.
   const orderMirror = async (agent: ShopAgent, { token, quote, wouldPay }: MirrorQuote, progress: (paying: Paying) => void, onStart?: (at: number) => void): Promise<Ordered> => {
     if (!wallet.address) return { error: 'The wallet is not open yet', expired: false };
     if (busyRef.current) return { error: 'Nest is finishing the last purchase and its invest, try again in a moment', expired: false };
@@ -758,7 +770,7 @@ export default function App() {
     try {
       const { order: answer, amount, transaction } = await paidMirrorOrder({ url: mirrorOrderUrl(agent.endpoint, token), timeoutMs: 90_000,
         signer: walletSigner(wallet.address, data => wallet.extension().signTypedData(data)),
-        expected: { network: `eip155:${config.chain.chainId}`, asset: config.chain.token, maxAmount: BigInt(quote.amount), payTo: agent.wallet }, ...(strategiesNow.current.maxOrder ? { maxOrder: BigInt(strategiesNow.current.maxOrder) } : {}),
+        expected: { ...X402, maxAmount: BigInt(quote.amount), payTo: agent.wallet }, agentBudget: agentBudgetNow(), ...(strategiesNow.current.maxOrder ? { maxOrder: BigInt(strategiesNow.current.maxOrder) } : {}),
         fetch: (input, init) => fetch(input, init).then(response => { status = response.status; return response; }), ...watch });
       update({ ...current, state: 'done', orderId: answer.orderId, amount: amount.toString(), ...(transaction ? { transaction } : {}) });
       investing = true;
@@ -777,6 +789,9 @@ export default function App() {
   // An unreadable spend file shows as unknown here; `spend` refuses the next buy on its own.
   let spent: bigint | null = null;
   try { spent = spentToday(budget); } catch { spent = null; }
+  // What is left of the agent's budget today, for Settings; unreadable shows as unknown, and agentSpend refuses on its own.
+  let agentLeftToday: bigint | null = null;
+  try { agentLeftToday = agentLeft(agentStore, agentBudget(strategies)); } catch { agentLeftToday = null; }
   const entry = openEntry === null ? undefined : results.find(item => item.id === openEntry);
   // Opening the portfolio or settings reads the balance again.
   const openSheet = (next: SheetName) => { Keyboard.dismiss(); setSheet(next); void readBalance(); };
@@ -811,7 +826,8 @@ export default function App() {
       {sheet === 'settings' && <Sheet title="Settings" onClose={closeSheet}>
         <Agent models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
           status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts}
-          onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={wallet.address} />
+          onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={wallet.address}
+          agentLeft={agentLeftToday} />
       </Sheet>}
       </>}
     </KeyboardAvoidingView>

@@ -72,9 +72,10 @@ describe('demo orders', () => {
   const order = (over: Record<string, unknown> = {}) => ({ at: 1, merchant: 'Sony WH-1000XM5', model: 'Nest demo shop',
     order: { state: 'done', productId: 'p1', title: 'Sony WH-1000XM5', priceAed: '1299.00', amount: '353700000', source: 'recorded', ...over } }) as Entry;
 
-  it('reads as Ordered as a demo order with the USD₮0 amount', () => {
-    expect(summarise(order())).toEqual({ pill: 'Ordered', line: 'Demo order, not shipped · 353.70 USD₮0', company: null });
-    expect(summarise(order({ amount: '5000000' })).line).toBe('Demo order, not shipped · 5.00 USD₮0');
+  it('reads as Ordered as a demo order with the USDC amount, or USD₮0 for one paid on Sepolia before the move to Arc', () => {
+    expect(summarise(order())).toEqual({ pill: 'Ordered', line: 'Demo order, not shipped · 353.70 USDC', company: null });
+    expect(summarise(order({ amount: '5000000', network: 'eip155:5042002' })).line).toBe('Demo order, not shipped · 5.00 USDC');
+    expect(summarise(order({ amount: '5000000', network: 'eip155:11155111' })).line).toBe('Demo order, not shipped · 5.00 USD₮0');
   });
   it('is Working while paying and Error with an error', () => {
     expect(summarise(order({ state: 'paying' })).pill).toBe('Working');
@@ -91,12 +92,15 @@ describe('demo orders', () => {
   });
 });
 
-describe('Bitrefill purchases from the Sepolia mirror', () => {
+describe('Bitrefill purchases from the mirror', () => {
   const entry = { at: 1, merchant: 'Noon.com UAE', model: 'Bitrefill mirror', order: { state: 'done', seller: 'bitrefill', productId: 'noon-uae', title: 'Noon.com UAE',
     packageValue: '10', priceUsd: '2.82', amount: '2820000', wouldPay: { seller: 'Bitrefill', scheme: 'exact', network: 'eip155:42161', asset: '0x1', payTo: '0x2', amount: '2820000' } } } as Entry;
-  it('read as Ordered, a demo purchase on Sepolia, never as a shipped or issued card', () => {
-    expect(summarise(entry)).toEqual({ pill: 'Ordered', line: 'Demo purchase on Sepolia · 2.82 USD₮0', company: null });
+  it('read as Ordered, a demo purchase on Arc testnet, never as a shipped or issued card', () => {
+    expect(summarise(entry)).toEqual({ pill: 'Ordered', line: 'Demo purchase on Arc testnet · 2.82 USDC', company: null });
     expect(holdings([entry])).toEqual([]);
+  });
+  it('read one paid on Sepolia before the move to Arc as such', () => {
+    expect(summarise({ ...entry, order: { ...(entry as any).order, network: 'eip155:11155111' } } as Entry).line).toBe('Demo purchase on Sepolia · 2.82 USD₮0');
   });
 });
 

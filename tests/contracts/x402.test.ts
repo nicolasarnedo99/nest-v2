@@ -23,7 +23,7 @@ beforeAll(async () => {
     payTo: local.relayer.account.address, chainId, token, tokenName });
   server = await new Promise<Server>(done => { const s = app.listen(0, '127.0.0.1', () => done(s)); });
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/lookup`;
-  expected = { network: `eip155:${chainId}`, asset: token, maxAmount: 10000n };
+  expected = { network: `eip155:${chainId}`, asset: token, name: tokenName, version: '1', maxAmount: 10000n }; // USD₮0's EIP-712 domain
 }, 60_000);
 afterAll(() => { server?.close(); local?.stop(); });
 

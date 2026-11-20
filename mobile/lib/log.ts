@@ -9,12 +9,13 @@ export type Lookup = { state: 'paying' | 'done'; operator?: string | null; liste
 // `userOperation` marks a buy sent on Sepolia before Nest moved to Arc; `gas` is what an Arc buy paid for gas, in USDC wei (18 decimals) as digits.
 export type Pay = { state: 'signing' | 'sending' | 'mining' | 'bought'; value?: string; transaction?: string; userOperation?: string; confirmed?: boolean; gas?: string; error?: string };
 // `model` is the label of the model that decided; entries saved before the model choice carry `tuned` instead.
-// A demo shop order, or a Bitrefill item bought from the Sepolia mirror (`seller: 'bitrefill'`). `amount` is micro-units of USD₮0 as digits.
+// A demo shop order, or a Bitrefill item bought from the mirror (`seller: 'bitrefill'`). `amount` is micro-units of the paid token as digits:
+// USDC on Arc, or USD₮0 for an order whose `network` is Sepolia (before the move to Arc).
 // `payTo`, `scheme` and `network` are the checked 402 terms and `signed` marks the signature, so the sheet can show the exchange; older entries have none.
 export type Order = { state: 'paying' | 'done'; productId: string; title: string; amount: string;
   agent?: string; orderId?: string; transaction?: string; error?: string; checkedAt?: string; payTo?: string; scheme?: string; network?: string; signed?: boolean } &
   ({ seller?: undefined; priceAed: string; source: 'recorded' | 'sample' | 'live' } | { seller: 'bitrefill'; packageValue: string; priceUsd: string; wouldPay: WouldPay });
-// What Bitrefill's own invoice would ask on Arbitrum, recorded by the mirror; display only, never paid.
+// What Bitrefill's own invoice would ask (USDC on Base; USD₮0 on Arbitrum before the move to Arc), recorded by the mirror; display only, never paid.
 export type WouldPay = { seller: string; scheme: string; network: string; asset: string; payTo: string; amount: string };
 // `placement` is the step mobile/lib/merchant.ts ended on; entries the 2B decided (before the brand table) have none.
 // An order's entry also carries the invest after it: the company and why (`owner of` a brand or `leader of` a category), then the buy. Older entries have neither.
@@ -65,7 +66,7 @@ function cleanOrder(o: any): Order | null {
     !['agent', 'orderId', 'transaction', 'error', 'checkedAt'].every(k => optional(o[k], 'string'))) return null;
   const wouldPay = bitrefill ? wouldPayOf(o.wouldPay) : null;
   if (bitrefill && !wouldPay) return null;
-  const error = o.state === 'paying' && o.error === undefined ? 'Order interrupted, it may have been paid, check Etherscan' : o.error;
+  const error = o.state === 'paying' && o.error === undefined ? 'Order interrupted, it may have been paid, check the explorer' : o.error;
   // The 402 terms are display only, so a bad one drops the field, not the record.
   const terms = { ...(typeof o.payTo === 'string' && /^0x[0-9a-fA-F]{40}$/.test(o.payTo) ? { payTo: o.payTo } : {}),
     ...(o.scheme === 'exact' ? { scheme: o.scheme } : {}), ...(typeof o.network === 'string' && /^eip155:\d+$/.test(o.network) ? { network: o.network } : {}),

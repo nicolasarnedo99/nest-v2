@@ -1,7 +1,7 @@
-// The Bitrefill mirror client: a free quote whose price the mirror checked with Bitrefill, then the order paid over x402 on Sepolia.
-// What Bitrefill itself would ask on Arbitrum comes back as `wouldPay`, for display only. Every answer is parsed strictly.
+// The Bitrefill mirror client: a free quote whose price the mirror checked with Bitrefill, then the order paid over x402 in USDC on Arc testnet.
+// What Bitrefill itself would ask (USDC on Base) comes back as `wouldPay`, for display only. Every answer is parsed strictly.
 import { wouldPayOf, type WouldPay } from './log';
-import { OrderFailed, countOrder, paidRequest, type OrderInput } from './x402';
+import { OrderFailed, countAgentOrder, paidRequest, type OrderInput } from './x402';
 import type { BitrefillItem } from './bitrefill';
 import type { Intent } from './chat';
 
@@ -57,11 +57,11 @@ export const packageLabel = (value: string, currency: string) => (/^\d+(\.\d+)?$
 
 export const mirrorOrderUrl = (base: string, token: string) => `${base}/order?quote=${encodeURIComponent(token)}`;
 
-// Pays a mirror quote like a demo shop order: same refusals, only the answer differs.
+// Pays a mirror quote like a demo shop order: same refusals and agent budget, only the answer differs.
 export async function paidMirrorOrder(input: OrderInput): Promise<{ order: MirrorOrder; amount: bigint; transaction: string | null }> {
-  const { result, amount, transaction } = await paidRequest({ ...input, url: new URL(input.url), count: price => countOrder(price, input.maxOrder),
+  const { result, amount, transaction } = await paidRequest({ ...input, url: new URL(input.url), count: countAgentOrder(input),
     failure: (message, mayBePaid) => new OrderFailed(message, mayBePaid), parse: parseMirrorOrder,
-    words: { unavailable: 'Order unavailable', interrupted: 'Order interrupted, it may have been paid, check Etherscan', unreadable: 'Bitrefill mirror returned an unreadable order' } });
+    words: { unavailable: 'Order unavailable', interrupted: 'Order interrupted, it may have been paid, check the explorer', unreadable: 'Bitrefill mirror returned an unreadable order' } });
   return { order: result, amount, transaction };
 }
 

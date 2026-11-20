@@ -5,15 +5,17 @@ import { privateKeyToAccount, generatePrivateKey } from 'viem/accounts';
 import { createLookupApp } from '../../server/lookup.js';
 import { madridDay } from '../../server/money.js';
 import type { Store } from '../../mobile/lib/budget.js';
-import { checkRequirement, LookupFailed, paidLookup, walletSigner, type Expected } from '../../mobile/lib/x402.js';
+import { chainTerms, checkRequirement, LookupFailed, paidLookup, walletSigner, type Expected } from '../../mobile/lib/x402.js';
 
 const memory = (): Store & { text: string | null } => {
   const store = { text: null as string | null, read: () => store.text, write: (text: string) => { store.text = text; } };
   return store;
 };
 
-const NETWORK = 'eip155:11155111';
-const TOKEN = '0xc48485c9fe7f3c83cd1fef03835abc9749a7087f';
+// Nest v2 pays USDC on Arc testnet (the /arc sellers).
+const NETWORK = 'eip155:5042002';
+const TOKEN = '0x3600000000000000000000000000000000000000';
+const ARC = { chainId: 5042002, token: TOKEN as `0x${string}`, tokenName: 'USDC', tokenVersion: '2' };
 const PAY_TO = '0x1111111111111111111111111111111111111111';
 
 const SETTLED = `0x${'ab'.repeat(32)}`;
@@ -30,14 +32,13 @@ function fakeFacilitator(outcome: { valid?: boolean; invalidReason?: string; set
 }
 
 async function start(facilitator = fakeFacilitator(), extra: Partial<Parameters<typeof createLookupApp>[0]> = {}) {
-  const app = createLookupApp({ facilitator: facilitator.client as never, payTo: PAY_TO, chainId: 11155111,
-    token: TOKEN, tokenName: 'Test USDT0 copy (Turtle demo)', ...extra });
+  const app = createLookupApp({ facilitator: facilitator.client as never, payTo: PAY_TO, ...ARC, ...extra });
   const server: Server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
   const { port } = server.address() as { port: number };
   return { base: `http://127.0.0.1:${port}`, facilitator, stop: () => new Promise(done => { server.closeAllConnections(); server.close(done); }) };
 }
-const expected: Expected = { network: 'eip155:11155111', asset: TOKEN, maxAmount: 10000n };
-const good = { scheme: 'exact', network: 'eip155:11155111', asset: TOKEN.toUpperCase().replace('0X', '0x'), amount: '10000', payTo: PAY_TO };
+const expected: Expected = { ...chainTerms({ ...ARC, seller: PAY_TO }), maxAmount: 10000n };
+const good = { scheme: 'exact', network: NETWORK, asset: TOKEN.toUpperCase().replace('0X', '0x'), amount: '10000', payTo: PAY_TO, extra: { name: 'USDC', version: '2', decimals: 6 } };
 
 describe('checkRequirement', () => {
   it('accepts our token at 0.01, whatever the address case', () => { expect(() => checkRequirement(good, expected)).not.toThrow(); });
@@ -49,6 +50,19 @@ describe('checkRequirement', () => {
   });
   it.each(['0x2710', ' 10000 ', '1e4', '+10000'])('refuses an amount that is not plain digits (%j), so only digits are ever stored', amount => {
     expect(() => checkRequirement({ ...good, amount }, expected)).toThrow('Refused to pay: amount');
+  });
+  it('takes its terms from config.chain: USDC on Arc testnet, EIP-712 "USDC" version "2"', () => {
+    expect(expected).toEqual({ network: 'eip155:5042002', asset: TOKEN, name: 'USDC', version: '2', maxAmount: 10000n });
+    expect(chainTerms({ chainId: 11155111, token: TOKEN, seller: PAY_TO, tokenName: 'USDT0' }).version).toBe('1'); // absent is USD₮0's '1'
+  });
+  it.each([
+    ['another token name', { name: 'USD Coin', version: '2' }], ['another version', { name: 'USDC', version: '1' }], ['no domain at all', undefined],
+  ])('refuses a 402 that would sign %s, since the client signs with what the seller sends', (_case, extra) => {
+    expect(() => checkRequirement({ ...good, extra }, expected)).toThrow('Refused to pay: token domain');
+  });
+  it('refuses Permit2, accepting only an EIP-3009 transfer', () => {
+    expect(() => checkRequirement({ ...good, extra: { ...good.extra, assetTransferMethod: 'permit2' } }, expected)).toThrow('Refused to pay: transfer method');
+    expect(() => checkRequirement({ ...good, extra: { ...good.extra, assetTransferMethod: 'eip3009' } }, expected)).not.toThrow();
   });
   it('pins payTo only when told to', () => {
     expect(() => checkRequirement(good, { ...expected, payTo: '0x2222222222222222222222222222222222222222' })).toThrow('Refused to pay: payTo');
@@ -108,6 +122,22 @@ describe('paidLookup', () => {
       expect(JSON.parse(budget.text!).spent).toBe('5010000');
     } finally { await s.stop(); }
   });
+  it("refuses a lookup over today's agent budget before signing, counting neither the fee nor the budget", async () => {
+    const s = await start(); const budget = memory(); const agent = { store: memory(), cap: 50_000_000n };
+    agent.store.write(JSON.stringify({ day: madridDay(new Date()), spent: '49995000' }));
+    try {
+      const failure = await paidLookup({ url: `${s.base}/lookup`, merchant: 'GITHUB', signer: payer(), expected, budget, agentBudget: agent }).catch(e => e);
+      expect(failure).toBeInstanceOf(LookupFailed);
+      expect(failure.message).toBe("Over today's agent budget: 0.005 USDC left");
+      expect(failure.feeMayBePaid).toBe(false);
+      expect(JSON.parse(budget.text!).spent).toBe('0'); // the fee was counted, then given back
+      expect(JSON.parse(agent.store.text!).spent).toBe('49995000');
+      expect(s.facilitator.calls.verify).toBe(0);
+      agent.store.write(JSON.stringify({ day: madridDay(new Date()), spent: '49990000' }));
+      await paidLookup({ url: `${s.base}/lookup`, merchant: 'GITHUB', signer: payer(), expected, budget, agentBudget: agent });
+      expect(JSON.parse(agent.store.text!).spent).toBe('50000000');
+    } finally { await s.stop(); }
+  });
   it('keeps the fee counted when settlement fails after signing', async () => {
     const s = await start(fakeFacilitator({ settled: false })); const budget = memory();
     try {
@@ -134,7 +164,7 @@ describe('paidLookup', () => {
     try {
       const failure = await paidLookup({ url: `${s.base}/lookup`, merchant: 'GITHUB', signer: payer(), expected, budget }).catch(e => e);
       expect(failure).toBeInstanceOf(LookupFailed);
-      expect(failure.message).toBe('Not enough USD₮0 in the wallet: add test funds in Portfolio. Nothing was paid');
+      expect(failure.message).toBe('Not enough USDC in the wallet: add test funds in Portfolio. Nothing was paid');
       expect(failure.feeMayBePaid).toBe(false);
       expect(s.facilitator.calls.settle).toBe(0);
       expect(JSON.parse(budget.text ?? '{"spent":"0"}').spent).toBe('0'); // given back: a refused payment is not spent
@@ -198,11 +228,11 @@ describe('paidLookup', () => {
 import { createShopApp, RecordedPriceSource } from '../../server/shop.js';
 import { OrderFailed, countOrder, paidOrder } from '../../mobile/lib/x402.js';
 import { orderUrl, quoteShop } from '../../mobile/lib/shop.js';
+import { money } from '../../mobile/lib/holdings.js';
 
 describe('paidOrder', () => {
   async function startShop(facilitator = fakeFacilitator()) {
-    const app = createShopApp({ facilitator: facilitator.client as never, payTo: PAY_TO, chainId: 11155111, token: TOKEN,
-      tokenName: 'Test USDT0 copy (Turtle demo)', prices: new RecordedPriceSource(), secret: new Uint8Array(32).fill(5) });
+    const app = createShopApp({ facilitator: facilitator.client as never, payTo: PAY_TO, ...ARC, prices: new RecordedPriceSource(), secret: new Uint8Array(32).fill(5) });
     const server: Server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
     const { port } = server.address() as { port: number };
     const base = `http://127.0.0.1:${port}/shop`;
@@ -213,7 +243,7 @@ describe('paidOrder', () => {
   // Counts every signature, so a refusal can prove nothing was signed.
   const payer = () => { const a = privateKeyToAccount(generatePrivateKey()); const signer = { signs: 0, ...walletSigner(a.address, d => {
     signer.signs++; return a.signTypedData({ ...d, primaryType: 'TransferWithAuthorization' } as never); }) }; return signer; };
-  const pinned = (amount: bigint) => ({ network: NETWORK, asset: TOKEN, maxAmount: amount, payTo: PAY_TO });
+  const pinned = (amount: bigint) => ({ ...expected, maxAmount: amount, payTo: PAY_TO });
 
   it('pays exactly the quoted amount, and returns the order', async () => {
     const s = await startShop(); const signer = payer();
@@ -273,6 +303,22 @@ describe('paidOrder', () => {
       expect(signer.signs).toBe(0);
     } finally { await s.stop(); }
   });
+  it("refuses an order over what is left of today's agent budget, before signing, and pays one that is exactly what is left", async () => {
+    const s = await startShop(); const signer = payer(); const agent = { store: memory(), cap: s.amount + 3_200_000n };
+    const today = (spent: bigint) => agent.store.write(JSON.stringify({ day: madridDay(new Date()), spent: spent.toString() }));
+    try {
+      today(3_200_001n); // one micro-unit short of the order
+      const failure = await paidOrder({ url: s.url, signer, expected: pinned(s.amount), agentBudget: agent }).catch(e => e);
+      expect(failure).toBeInstanceOf(OrderFailed);
+      expect(failure.message).toBe(`Over today's agent budget: ${money(s.amount - 1n)} USDC left`);
+      expect(failure.mayBePaid).toBe(false);
+      expect([signer.signs, s.facilitator.calls.verify]).toEqual([0, 0]);
+      expect(JSON.parse(agent.store.text!).spent).toBe('3200001'); // the refusal counted nothing
+      today(3_200_000n);
+      await paidOrder({ url: s.url, signer, expected: pinned(s.amount), agentBudget: agent });
+      expect(JSON.parse(agent.store.text!).spent).toBe(agent.cap.toString());
+    } finally { await s.stop(); }
+  });
   it('pays order after order in one day with no daily total', async () => {
     const s = await startShop(); const more = await startShop(); const signer = payer();
     try {
@@ -313,7 +359,7 @@ describe('paidOrder', () => {
     try {
       const failure = await paidOrder({ url: s.url, signer: payer(), expected: pinned(s.amount), fetch: flaky }).catch(e => e);
       expect(failure).toBeInstanceOf(OrderFailed);
-      expect(failure.message).toBe('Order interrupted, it may have been paid, check Etherscan');
+      expect(failure.message).toBe('Order interrupted, it may have been paid, check the explorer');
       expect(failure.mayBePaid).toBe(true);
     } finally { await s.stop(); }
   });

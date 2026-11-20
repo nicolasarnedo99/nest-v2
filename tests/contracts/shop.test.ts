@@ -34,7 +34,7 @@ describe('a quoted demo shop order on the real USD₮0 code', () => {
     expect(BigInt(quote.amount)).toBeGreaterThan(100_000000n);
     const [buyerBefore, relayerBefore] = [await balanceOf(local.buyer), await balanceOf(local.relayer.account.address)];
     const { order, amount, transaction } = await paidOrder({ url: orderUrl(`${base}/shop`, token),
-      expected: { network: `eip155:${local.deployment.chainId}`, asset: local.deployment.token, maxAmount: BigInt(quote.amount), payTo: local.relayer.account.address },
+      expected: { network: `eip155:${local.deployment.chainId}`, asset: local.deployment.token, name: local.deployment.tokenName, version: '1', maxAmount: BigInt(quote.amount), payTo: local.relayer.account.address },
       signer: walletSigner(local.buyer, d => local.agent.signTypedData(d as never)) });
     expect(order).toMatchObject({ productId: 'airpods-pro-2', amount: quote.amount, note: 'Demo order, not shipped' });
     expect(amount).toBe(BigInt(quote.amount));

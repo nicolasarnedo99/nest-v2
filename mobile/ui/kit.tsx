@@ -99,7 +99,8 @@ export function Slider({ value, onChange, label }: { value: number; onChange: (v
 }
 
 // An optional amount limit: "No limit" or the amount, typed with a decimal keypad and saved when editing ends. `least` is the smallest amount allowed.
-export function LimitRow({ label, value, onChange, least = 0n }: { label: string; value?: string; onChange: (micro: string | null) => void; least?: bigint }) {
+// `none` names what an unset limit means, for a limit with a default instead of none.
+export function LimitRow({ label, value, onChange, least = 0n, none = 'No limit' }: { label: string; value?: string; onChange: (micro: string | null) => void; least?: bigint; none?: string }) {
   const [text, setText] = useState(value === undefined ? '' : limitText(BigInt(value)))
   const [bad, setBad] = useState(false)
   // A valid amount is saved as it is typed, so leaving the screen with the keyboard open keeps it; an invalid one shows the error.
@@ -113,12 +114,12 @@ export function LimitRow({ label, value, onChange, least = 0n }: { label: string
     <View style={s.limit}>
       <View style={s.limitLine}>
         <Text style={s.limitLabel}>{label}</Text>
-        <Text style={s.limitValue}>{value === undefined ? 'No limit' : `${limitText(BigInt(value))} USDC`}</Text>
+        <Text style={s.limitValue}>{value === undefined ? none : `${limitText(BigInt(value))} USDC`}</Text>
       </View>
       <View style={s.limitLine}>
         <TextInput style={s.limitInput} value={text} onChangeText={next => { setText(next); commit(next) }}
-          keyboardType="decimal-pad" placeholder="No limit" placeholderTextColor={color.muted} accessibilityLabel={label} />
-        {value !== undefined && <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setText(''); setBad(false); onChange(null) }}><Text style={s.limitClear}>No limit</Text></Pressable>}
+          keyboardType="decimal-pad" placeholder={none} placeholderTextColor={color.muted} accessibilityLabel={label} />
+        {value !== undefined && <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setText(''); setBad(false); onChange(null) }}><Text style={s.limitClear}>{none}</Text></Pressable>}
       </View>
       {bad && <Text style={s.limitError}>Enter an amount with at most 2 decimals{least > 0n ? `, at least ${limitText(least)}` : ''}</Text>}
     </View>

@@ -34,6 +34,12 @@ export const shown = (value: string) => { try { return money(parseAmount(value))
 
 export type Summary = { pill: 'Bought' | 'Ordered' | 'Looked up' | 'Nothing bought' | 'Error' | 'Working' | 'Received'; line: string; company: string | null };
 
+// Orders before the move to Arc were paid in USD₮0 on Sepolia, and an entry that got as far as the 402 recorded that network;
+// anything else is USDC on Arc testnet.
+const SEPOLIA = 'eip155:11155111';
+export const orderToken = (order: { network?: string }) => (order.network === SEPOLIA ? 'USD₮0' : 'USDC');
+export const orderChain = (order: { network?: string }) => (order.network === SEPOLIA ? 'Sepolia' : 'Arc testnet');
+
 // Where a buy ran: a UserOperation was sent on Sepolia, before Nest moved to Arc testnet.
 export const buyFailed = (pay: { userOperation?: string }) => `The buy failed on ${pay.userOperation ? 'Sepolia' : 'Arc testnet'}`;
 
@@ -43,8 +49,8 @@ export function summarise(entry: Entry): Summary {
   if ('order' in entry) {
     const { order } = entry;
     if (order.error !== undefined) return { pill: 'Error', line: order.error, company: null };
-    const demo = order.seller === 'bitrefill' ? 'Demo purchase on Sepolia' : 'Demo order, not shipped';
-    return order.state === 'done' ? { pill: 'Ordered', line: `${demo} · ${money(BigInt(order.amount))} USD₮0`, company: null } : { pill: 'Working', line: 'Ordering…', company: null };
+    const demo = order.seller === 'bitrefill' ? `Demo purchase on ${orderChain(order)}` : 'Demo order, not shipped';
+    return order.state === 'done' ? { pill: 'Ordered', line: `${demo} · ${money(BigInt(order.amount))} ${orderToken(order)}`, company: null } : { pill: 'Working', line: 'Ordering…', company: null };
   }
   const { pay, lookup } = entry;
   const company = entry.company ?? lookup?.listedParent ?? entry.category?.leader ?? null;

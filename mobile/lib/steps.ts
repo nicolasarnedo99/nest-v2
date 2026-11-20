@@ -2,7 +2,7 @@
 // Drives the step bar in the entry sheet, so you can see which step the agent is on while it works.
 import { parseAmount } from '../../server/money';
 import { formatUnits } from 'viem';
-import { buyFailed, money, shown } from './holdings';
+import { buyFailed, money, orderToken, shown } from './holdings';
 import { investedIn, showExplanation } from './bought';
 import type { Entry, InvestTarget, Order, Pay, WouldPay } from './log';
 
@@ -33,7 +33,9 @@ export type PayStep = { key: 'asked' | 'signed' | 'settled' | 'invested'; state:
 // What the Chat sheet and the entry sheet show for an order: the order and, once it settles, its invest.
 export type Paying = { order: Order; invest?: InvestTarget; pay?: Pay };
 
-const NETWORKS: Record<string, string> = { 'eip155:11155111': 'Sepolia', 'eip155:42161': 'Arbitrum' };
+const NETWORKS: Record<string, string> = { 'eip155:11155111': 'Sepolia', 'eip155:42161': 'Arbitrum', 'eip155:8453': 'Base', 'eip155:5042002': 'Arc testnet' };
+// The tokens a Bitrefill would-pay line can name, by address in lower case: what Bitrefill asked on Base (v2) and on Arbitrum (v1).
+const TOKENS: Record<string, string> = { '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913': 'USDC', '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9': 'USD₮0' };
 export const short = (address: string) => (address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address);
 
 export function paySteps(order: Order, invest?: InvestTarget, pay?: Pay): PayStep[] {
@@ -41,12 +43,12 @@ export function paySteps(order: Order, invest?: InvestTarget, pay?: Pay): PaySte
   const failed = order.error !== undefined;
   const signed = order.signed === true || done; // an older finished entry has no marker, but was signed
   const asked = order.payTo !== undefined || signed;
-  const seller = order.seller === 'bitrefill' ? 'the Sepolia mirror' : 'the Nest demo shop';
+  const seller = order.seller === 'bitrefill' ? 'the Bitrefill mirror' : 'the Nest demo shop';
   const terms = order.payTo === undefined ? ''
     : ` to ${short(order.payTo)} on ${NETWORKS[order.network ?? ''] ?? order.network ?? 'an unrecorded network'}${order.scheme ? ` (scheme ${order.scheme})` : ''}`;
   const x402: PayStep[] = [
     { key: 'asked', state: asked ? 'done' : failed ? 'failed' : 'active',
-      text: asked ? `Asked ${seller} → 402 Payment Required: ${money(BigInt(order.amount))} USD₮0${terms}`
+      text: asked ? `Asked ${seller} → 402 Payment Required: ${money(BigInt(order.amount))} ${orderToken(order)}${terms}`
         : failed ? `Asked ${seller} → no payment terms recorded` : `Asking ${seller}…` },
     { key: 'signed', state: signed ? 'done' : failed ? (asked ? 'failed' : 'skipped') : asked ? 'active' : 'pending',
       text: signed ? 'Signed an EIP-3009 authorisation on this phone' : 'Sign an EIP-3009 authorisation on this phone' }, // never past tense before it happened
@@ -77,7 +79,7 @@ export const gasNote = (pay: Pay, sponsored: string) => pay.gas ? `Gas ${Number(
 // An order's story for the entry sheet, in the same timeline as a card decision: found, paid, invested. The x402 detail stays in
 // the Chat sheet that shows it live; here each step is one headline and one muted line.
 export function orderTimeline({ order, invest, pay }: Paying): TimelineStep[] {
-  const price = `${money(BigInt(order.amount))} USD₮0`;
+  const price = `${money(BigInt(order.amount))} ${orderToken(order)}`;
   const checked = order.checkedAt ? `, checked ${order.checkedAt.slice(0, 10)}` : '';
   const found: TimelineStep = order.seller === 'bitrefill'
     ? { key: 'found', state: 'done', title: 'Found on Bitrefill', detail: `${order.packageValue} · ${order.priceUsd} USD${checked}` }
@@ -93,7 +95,8 @@ export function orderTimeline({ order, invest, pay }: Paying): TimelineStep[] {
 }
 
 // What Bitrefill's own invoice would ask, as recorded by the mirror. Never paid.
-export const wouldPayLine = (w: WouldPay) => `On ${NETWORKS[w.network] ?? w.network} this would be paid to ${w.seller} (${short(w.payTo)}) in USD₮0`;
+export const wouldPayLine = (w: WouldPay) =>
+  `On ${NETWORKS[w.network] ?? w.network} this would be paid to ${w.seller} (${short(w.payTo)}) in ${TOKENS[w.asset.toLowerCase()] ?? short(w.asset)}`;
 
 // The entry sheet's story of a card decision, top to bottom: decide, pay the lookup, the owner, the category, buy.
 // One headline and one muted detail per step; a step that never ran is left out, so nothing is said twice.
@@ -115,8 +118,8 @@ export function timeline(entry: Decided): TimelineStep[] {
   if (at.lookup !== 'skipped' || lookup?.error !== undefined) {
     const source = `${lookup?.agent ? `agent #${lookup.agent} · ` : ''}x402 · ${lookup?.source ?? 'demo data'}`; // entries before the source was recorded were all demo data
     out.push(lookup?.error !== undefined ? { key: 'lookup', state: at.lookup, title: lookup.error, detail: source }
-      : lookup?.state === 'done' ? { key: 'lookup', state: 'done', title: `Paid the lookup · ${lookup.fee ?? '0.01'} USD₮0`, detail: source, ...tx(lookup.transaction) }
-      : { key: 'lookup', state: 'active', title: 'Paying the lookup · 0.01 USD₮0', detail: source });
+      : lookup?.state === 'done' ? { key: 'lookup', state: 'done', title: `Paid the lookup · ${lookup.fee ?? '0.01'} USDC`, detail: source, ...tx(lookup.transaction) }
+      : { key: 'lookup', state: 'active', title: 'Paying the lookup · 0.01 USDC', detail: source });
   }
   if (lookup?.state === 'done' && lookup.error === undefined) {
     out.push(lookup.listedParent

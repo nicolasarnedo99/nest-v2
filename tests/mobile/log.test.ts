@@ -197,7 +197,7 @@ describe('a demo order', () => {
 
   it('turns a payment stored mid-flight into an interrupted warning, and leaves a failed one alone', () => {
     const { entries } = parseLog(JSON.stringify([entry(1, { state: 'paying' }), entry(2, { state: 'paying', error: 'Declined' })]));
-    expect((entries[0] as any).order.error).toBe('Order interrupted, it may have been paid, check Etherscan');
+    expect((entries[0] as any).order.error).toBe('Order interrupted, it may have been paid, check the explorer');
     expect((entries[1] as any).order.error).toBe('Declined');
   });
 

@@ -1,18 +1,29 @@
 // Paying for a resource over x402 from the phone: the official client runs in RN JS, the WDK wallet only signs. Checked before signing, counted toward today's total once signed.
 import { x402Client, x402HTTPClient } from '@x402/core/client';
 import { registerExactEvmScheme } from '@x402/evm/exact/client';
-import { spend, type Store } from './budget';
+import { agentSpend, spend, type Store } from './budget';
 import { limitText } from './settings';
 import { parseOrder, type OrderAnswer } from './shop';
+import type { Chain } from './pay';
 
-export type Requirement = { scheme: string; network: string; asset: string; amount: string; payTo: string };
-export type Expected = { network: string; asset: string; maxAmount: bigint; payTo?: string };
+export type Requirement = { scheme: string; network: string; asset: string; amount: string; payTo: string; extra?: Record<string, unknown> };
+// `name` and `version` are the token's EIP-712 domain, which the client signs with from the 402's `extra`.
+export type Expected = { network: string; asset: string; name: string; version: string; maxAmount: bigint; payTo?: string };
+// The token the phone pays x402 in: config.chain's (USDC on Arc), nothing else.
+export const chainTerms = (chain: Chain) => ({ network: `eip155:${chain.chainId}`, asset: chain.token, name: chain.tokenName, version: chain.tokenVersion ?? '1' });
+// The chat agent's daily budget: what it is (`cap`) and where today's spend is kept.
+export type AgentBudget = { store: Store; cap: bigint };
+type Counted = { submit(): void; release(): void };
 
-// Refuses anything but the exact scheme, our network and token, at most `maxAmount`, to `payTo` when pinned.
+// Refuses anything but the exact scheme, our network and token (signed as our token's own EIP-712 domain, by EIP-3009),
+// at most `maxAmount`, to `payTo` when pinned.
 export function checkRequirement(requirement: Requirement, expected: Expected): void {
   if (requirement.scheme !== 'exact') throw new Error('Refused to pay: scheme');
   if (requirement.network !== expected.network) throw new Error('Refused to pay: network');
   if (requirement.asset.toLowerCase() !== expected.asset.toLowerCase()) throw new Error('Refused to pay: asset');
+  const extra = requirement.extra ?? {};
+  if (extra.name !== expected.name || extra.version !== expected.version) throw new Error('Refused to pay: token domain');
+  if (extra.assetTransferMethod !== undefined && extra.assetTransferMethod !== 'eip3009') throw new Error('Refused to pay: transfer method');
   if (!/^\d+$/.test(requirement.amount)) throw new Error('Refused to pay: amount'); // BigInt alone takes hex and padding; the order log keeps only digits
   const amount = BigInt(requirement.amount);
   if (amount <= 0n || amount > expected.maxAmount) throw new Error('Refused to pay: amount');
@@ -107,7 +118,7 @@ export async function paidRequest<T>(input: {
       let reason = '';
       try { reason = String((JSON.parse((await response.text()).slice(0, 65_536)) as { error?: unknown }).error ?? ''); } catch { /* no body */ }
       if (/^invalid_/.test(reason)) throw (unpaid = refusal = failure(/insufficient_balance/.test(reason)
-        ? 'Not enough USD₮0 in the wallet: add test funds in Portfolio. Nothing was paid'
+        ? 'Not enough USDC in the wallet: add test funds in Portfolio. Nothing was paid'
         : `${words.unavailable}: the payment was refused (${reason.slice(0, 80)}). Nothing was paid`, false));
     }
     if (response.status !== 200) throw new Error(`Answered ${response.status}`);
@@ -131,15 +142,23 @@ export async function paidRequest<T>(input: {
   }
 }
 
+// Counts `first`, then `agent` against the agent's budget when there is one; a refusal by the budget gives `first` back.
+function withAgent(first: Counted, amount: bigint, agent: AgentBudget | undefined, now: Date): Counted {
+  if (!agent) return first;
+  let second: Counted;
+  try { second = agentSpend(agent.store, amount, agent.cap, now); } catch (error) { first.release(); throw error; }
+  return { submit() { first.submit(); second.submit(); }, release() { first.release(); second.release(); } };
+}
+
 export async function paidLookup(input: {
-  url: string; merchant: string; signer: Signer; expected: Expected; budget: Store;
+  url: string; merchant: string; signer: Signer; expected: Expected; budget: Store; agentBudget?: AgentBudget;
   fetch?: typeof fetch; timeoutMs?: number; now?: () => Date;
 }): Promise<{ result: LookupResult; fee: bigint; transaction: string | null }> {
   const { budget, now = () => new Date() } = input;
   const url = new URL(input.url);
   url.searchParams.set('merchant', input.merchant);
   const { result, amount, transaction } = await paidRequest({ ...input, url,
-    count: fee => spend(budget, fee, now(), 'fee'), capMessage: 'Daily cap reached, not looked up',
+    count: fee => withAgent(spend(budget, fee, now(), 'fee'), fee, input.agentBudget, now()), capMessage: 'Daily cap reached, not looked up',
     failure: (message, mayBePaid) => new LookupFailed(message, mayBePaid),
     words: { unavailable: 'Lookup unavailable', interrupted: 'Lookup interrupted, a fee may have been paid', unreadable: 'Lookup returned an unreadable answer' },
     parse: body => {
@@ -163,7 +182,8 @@ export class OrderFailed extends Error {
   constructor(message: string, readonly mayBePaid: boolean) { super(message); this.name = 'OrderFailed'; }
 }
 
-// Orders have no daily limit or count limit, only a price above 0 and the user's optional max per purchase; nothing is recorded, so there is nothing to give back.
+// Each order needs a price above 0 and within the user's optional max per purchase; nothing is recorded here, so there is nothing to give back.
+// The agent's daily budget is counted on top, in countAgentOrder.
 export function countOrder(price: bigint, max?: bigint): { submit(): void; release(): void } {
   if (price <= 0n) throw new Error('Each order must be above 0');
   if (max !== undefined && price > max) throw new Error(`Above your ${limitText(max)} limit per purchase; change it in Settings`);
@@ -173,12 +193,15 @@ export function countOrder(price: bigint, max?: bigint): { submit(): void; relea
 // Pays for a quoted demo order (`url` is the full order URL with ?quote=). `expected` pins the agent wallet and the quoted amount.
 // `onRequirement` and `onSigned` report the exchange as it happens, so the order sheet can show it.
 export type OrderInput = {
-  url: string; signer: Signer; expected: Expected & { payTo: string }; maxOrder?: bigint;
+  url: string; signer: Signer; expected: Expected & { payTo: string }; maxOrder?: bigint; agentBudget?: AgentBudget; now?: () => Date;
   fetch?: typeof fetch; timeoutMs?: number; onRequirement?(requirement: Requirement): void; onSigned?(): void;
 };
+// An order's count: the max per purchase first, then today's agent budget, both before signing.
+export const countAgentOrder = (input: OrderInput) => (price: bigint) =>
+  withAgent(countOrder(price, input.maxOrder), price, input.agentBudget, (input.now ?? (() => new Date()))());
 export async function paidOrder(input: OrderInput): Promise<{ order: OrderAnswer; amount: bigint; transaction: string | null }> {
-  const { result, amount, transaction } = await paidRequest({ ...input, url: new URL(input.url), count: price => countOrder(price, input.maxOrder),
+  const { result, amount, transaction } = await paidRequest({ ...input, url: new URL(input.url), count: countAgentOrder(input),
     failure: (message, mayBePaid) => new OrderFailed(message, mayBePaid), parse: parseOrder,
-    words: { unavailable: 'Order unavailable', interrupted: 'Order interrupted, it may have been paid, check Etherscan', unreadable: 'Shop returned an unreadable order' } });
+    words: { unavailable: 'Order unavailable', interrupted: 'Order interrupted, it may have been paid, check the explorer', unreadable: 'Shop returned an unreadable order' } });
   return { order: result, amount, transaction };
 }
