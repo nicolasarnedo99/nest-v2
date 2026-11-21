@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, T
 import { color, space, type } from '../ui/theme';
 import type { Order, Pay } from '../lib/log';
 import { orderChain } from '../lib/holdings';
+import { txUrl } from '../lib/explorer';
 import type { Item } from '../App';
 import { orderTimeline, paySteps, timeline, type Paying, type StepState, type TimelineStep } from '../lib/steps';
 import { clock } from './Activity';
@@ -31,7 +32,6 @@ export function EntrySheet({ item, onClose }: { item: Item; onClose(): void }) {
 // Buys and x402 payments since the move to Arc are on Arc's explorer; a Sepolia buy (a UserOperation) and an order paid on Sepolia are on Etherscan.
 // shortcut: a lookup records no network, so a lookup paid on Sepolia before the move links to Arc's explorer too; record it if those links matter.
 const onArc = (key: string, pay?: Pay, order?: Order) => (key === 'buy' || key === 'invested' ? !pay?.userOperation : !order || orderChain(order) === 'Arc testnet');
-const txUrl = (transaction: string, arc: boolean) => `${arc ? 'https://explorer.testnet.arc.io' : 'https://sepolia.etherscan.io'}/tx/${transaction}`;
 
 // The story of a card decision as a vertical line of dots: a spinner on the step running now, a tick when done, a cross when it failed.
 function Timeline({ steps, pay, order }: { steps: TimelineStep[]; pay?: Pay; order?: Order }) {
@@ -69,7 +69,7 @@ export function PaySteps({ order, invest, pay }: Paying) {
         <View key={step.key} style={s.payStep}>
           <Dot state={step.state} />
           {step.transaction
-            ? <Text style={[s.payText, s.link]} onPress={() => void Linking.openURL(txUrl(step.transaction!, onArc(step.key, pay, order)))}>{step.text} · view on {onArc(step.key, pay, order) ? 'the Arc explorer' : 'Etherscan'}</Text>
+            ? <Text style={[s.payText, s.link]} onPress={() => void Linking.openURL(txUrl(step.transaction!, onArc(step.key, pay, order)))}>{step.text} · {onArc(step.key, pay, order) ? 'see the transfer' : 'view on Etherscan'}</Text>
             : <Text style={[s.payText, step.state === 'active' && s.barTextNow, (step.state === 'pending' || step.state === 'skipped') && s.barTextOff]}>{step.text}</Text>}
         </View>
       ))}
