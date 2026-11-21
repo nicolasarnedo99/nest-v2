@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAT_LIMIT, parseChat, saveChat, type ChatMessage } from '../../mobile/lib/chat-history.js';
 import type { BitrefillItem } from '../../mobile/lib/bitrefill.js';
+import type { Provider } from '../../mobile/lib/marketplace.js';
 
 const product = { id: 'airpods-4', title: 'Apple AirPods 4', url: 'https://www.amazon.ae/dp/B0DGHYPFGK', priceAed: '429.00', approxUsdt: '116.81416', verified: false, recordedAt: '2026-11-19' };
 const said = (id: number, extra: Partial<ChatMessage> = {}): ChatMessage => ({ id, from: 'you', text: `message ${id}`, ...extra });
@@ -18,6 +19,14 @@ describe('chat history: kept on the phone, read back strictly', () => {
     expect(parseChat(saveChat([good])).messages).toEqual([good]);
     for (const bad of [{ ...card, kind: 'car' }, { ...card, slug: '../x' }, { ...card, country: 3 }])
       expect(parseChat(JSON.stringify([{ ...good, bitrefill: [bad] }])).messages).toEqual([]);
+  });
+
+  it('round-trips Circle Agent Marketplace cards and drops one whose website would not be a web page', () => {
+    const provider: Provider = { name: 'StableTravel', line: 'Flight tracking', website: 'https://stabletravel.dev', price: '5000', networks: ['Base', 'Solana'] };
+    const good: ChatMessage = { id: 1, from: 'nest', text: '', marketplace: [provider, { ...provider, name: 'FlyCheap', website: null, price: null }] };
+    expect(parseChat(saveChat([good])).messages).toEqual([good]);
+    for (const bad of [[{ ...provider, website: 'javascript:alert(1)' }], [{ ...provider, price: 5000 }], 'StableTravel'])
+      expect(parseChat(JSON.stringify([{ ...good, marketplace: bad }])).messages).toEqual([]);
   });
 
   it('round-trips a confirmed payment with the entry it watches, and whether its one retry was used', () => {

@@ -1,9 +1,10 @@
-// The chat, Nest's one screen: type what you want, the on-device model reads it into a search, and the demo shop's products and Bitrefill's show as cards.
+// The chat, Nest's one screen: type what you want, the on-device model reads it into a search, and the demo shop's products and Bitrefill's show as cards,
+// with show-only matches from Circle's Agent Marketplace.
 // The model only reads the message: a payment starts only from Buy, then Confirm in the order sheet,
 // and a payment the user already made ("I paid 45 AED at Careem") is noted only from Yes on its question.
 // After Confirm or Yes the payment runs in a message with a ring around it, read from its activity entry.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { AudioQuality, IOSOutputFormat, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from 'expo-audio';
 import { Button, Card } from '../ui/kit';
 import { MicIcon } from '../ui/icons';
@@ -14,6 +15,7 @@ import { maxAedFor, type Intent } from '../lib/chat';
 import { bitrefillKind, type BitrefillItem, type BitrefillSession } from '../lib/bitrefill';
 import { bitrefillSearches, packageLabel, quoteMirror, type MirrorQuote } from '../lib/mirror';
 import type { ChatMessage as Message } from '../lib/chat-history';
+import { searchMarketplace, type Provider } from '../lib/marketplace';
 import type { Entry } from '../lib/log';
 import type { Strategies } from '../lib/settings';
 import { amountFor } from '../lib/strategy';
@@ -122,7 +124,11 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
             return found.length ? { from: 'nest', text: '', bitrefill: found } : { from: 'nest', text: 'Nothing on Bitrefill matches that.' };
           } catch (error) { return { from: 'nest', text: `Bitrefill unavailable: ${text(error)}. Nothing was paid.`, error: true }; }
         })();
-        for (const message of await Promise.all([fromShop, fromBitrefill])) add(message);
+        // Show-only: Circle's Agent Marketplace lists x402 sellers Nest never pays; a failure is a line, never a failed search.
+        const fromMarketplace = searchMarketplace(intent.query).then((providers): Omit<Message, 'id'> => providers.length
+          ? { from: 'nest', text: '', marketplace: providers } : { from: 'nest', text: `Nothing for '${intent.query}' in Circle's Agent Marketplace yet` },
+          (error): Omit<Message, 'id'> => { console.warn('Circle discovery failed:', error); return { from: 'nest', text: "Circle's Agent Marketplace is unreachable right now", error: true }; });
+        for (const message of await Promise.all([fromShop, fromBitrefill, fromMarketplace])) add(message);
       }
     } catch (error) { add({ from: 'nest', text: `The model failed: ${text(error)}`, error: true }); }
     finally { setThinking(false); }
@@ -321,6 +327,12 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
               <Text style={s.label}>Bitrefill (live)</Text>
               {m.bitrefill.map(i => <BitrefillCard key={i.slug} item={i} onBuy={() => void openBitrefill(i)} disabled={open} />)}
             </View>
+          : m.marketplace
+          ? <View key={m.id} style={s.group}>
+              <Text style={s.label}>In Circle's Agent Marketplace</Text>
+              {m.marketplace.map(p => <ProviderCard key={p.name} provider={p} />)}
+              <Text style={s.muted}>Found through Circle's Discovery API · not bought by Nest</Text>
+            </View>
           : m.run ? runLine(m)
           : <View key={m.id} style={[s.bubble, m.from === 'you' ? s.you : s.nest]}>
               {m.voice && <Text style={s.voiceLabel}>Voice message</Text>}
@@ -364,6 +376,20 @@ function BitrefillCard({ item, onBuy, disabled }: { item: BitrefillItem; onBuy()
       <Text style={s.muted}>{KIND[item.kind]}{item.country ? ` · ${item.country}` : ''} · live price on Buy</Text>
       <Button kind="secondary" title="Buy" disabled={disabled} onPress={onBuy} />
     </Card>
+  );
+}
+
+// Tapping opens the seller's own site; Nest never pays these listings.
+function ProviderCard({ provider: p }: { provider: Provider }) {
+  const details = [p.price === null ? null : `from ${money(BigInt(p.price))} USDC`, p.networks.join(', ') || null].filter(Boolean).join(' · ');
+  return (
+    <Pressable disabled={p.website === null} accessibilityRole={p.website === null ? undefined : 'link'} onPress={() => { if (p.website) void Linking.openURL(p.website); }}>
+      <Card style={s.product}>
+        <Text style={s.title}>{p.name}{p.website ? ' ↗' : ''}</Text>
+        {p.line ? <Text style={s.muted}>{p.line}</Text> : null}
+        {details ? <Text style={s.muted}>{details}</Text> : null}
+      </Card>
+    </Pressable>
   );
 }
 
