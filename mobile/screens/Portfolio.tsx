@@ -10,6 +10,7 @@ import { money } from '../lib/holdings';
 import { colorFor } from '../lib/logos';
 import { donutArcs, portfolio, shareLabel } from '../lib/portfolio';
 import type { Entry } from '../lib/log';
+import type { TestFunds } from '../lib/faucet';
 import { AddFunds, BalanceLine, short, type Balance } from './Agent';
 
 const SIZE = 220;
@@ -20,7 +21,7 @@ const GAP = 3; // points of white between slices, so neighbours never run togeth
 const MID = SIZE / 2;
 
 export function Portfolio({ entries, balance, address, walletError, spent, addTestFunds }: {
-  entries: Entry[]; balance: Balance; address?: string | null; walletError: string | null; spent: bigint | null; addTestFunds(): Promise<{ amount: string }>;
+  entries: Entry[]; balance: Balance; address?: string | null; walletError: string | null; spent: bigint | null; addTestFunds(): Promise<TestFunds>;
 }) {
   const { total, slices } = portfolio(entries);
   const arcs = donutArcs(slices.map(slice => slice.share), C, GAP);

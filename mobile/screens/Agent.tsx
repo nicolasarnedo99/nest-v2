@@ -8,6 +8,8 @@ import { DEFAULT_MAX_DAY, PICKS, READERS, agentBudget, limitText, type MODELS, t
 import { MINIMUM_BUY } from '../../server/money';
 import { money } from '../lib/holdings';
 import { gb, type MemoryLog } from '../lib/memory';
+import { txUrl } from '../lib/explorer';
+import type { TestFunds } from '../lib/faucet';
 import { clock } from './Activity';
 
 export type Balance = { value: bigint; at: number } | { error: string; last?: { value: bigint; at: number } } | null;
@@ -18,14 +20,16 @@ export const short = (address: string) => `${address.slice(0, 6)}…${address.sl
 const FAUCET = 'https://faucet.circle.com';
 // One tap asks morty for 5 test USDC on Arc. If that fails (the supply is empty, or this wallet already had some today),
 // it says why and offers Circle's faucet, where you choose Arc Testnet and paste the address.
-export function AddFunds({ address, add }: { address: string; add(): Promise<{ amount: string }> }) {
-  const [state, setState] = useState<{ adding: true } | { added: string } | { error: string } | null>(null);
-  const tap = () => { setState({ adding: true }); add().then(({ amount }) => setState({ added: amount }), error => setState({ error: error instanceof Error ? error.message : String(error) })); };
+export function AddFunds({ address, add }: { address: string; add(): Promise<TestFunds> }) {
+  const [state, setState] = useState<{ adding: true } | { added: TestFunds } | { error: string } | null>(null);
+  const tap = () => { setState({ adding: true }); add().then(added => setState({ added }), error => setState({ error: error instanceof Error ? error.message : String(error) })); };
   const adding = state !== null && 'adding' in state;
   return (
     <View style={s.funds}>
       <Button kind="secondary" title={adding ? 'Adding…' : 'Add test funds'} disabled={adding} onPress={tap} />
-      {state && 'added' in state && <Text style={s.small}>Added {state.added} test USDC on Arc testnet</Text>}
+      {state && 'added' in state && <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(txUrl(state.added.transaction, true))}>
+        <Text style={s.small}>Added {state.added.amount} test USDC on Arc testnet · <Text style={s.link}>see the transfer</Text></Text>
+      </Pressable>}
       {state && 'error' in state && <>
         <Text style={s.small}>{state.error}</Text>
         <Pressable accessibilityRole="link" onPress={() => void Share.share({ message: address }).then(() => Linking.openURL(FAUCET))}>
@@ -112,7 +116,7 @@ function AgentBudgetRow({ strategies, setLimit, left }: { strategies: Strategies
 }
 
 export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds }: {
-  models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null; addTestFunds(): Promise<{ amount: string }>;
+  models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null; addTestFunds(): Promise<TestFunds>;
   strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void;
   onReplaySetup(): void; onClearChat(): void; onStartOver(): Promise<void>; memory: MemoryLog | null;
 }) {
