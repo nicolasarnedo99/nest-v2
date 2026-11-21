@@ -75,7 +75,7 @@ export function useReceipt({ read, ask, add, setBusy, note, hint, onOpenChange }
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', padding: space.screen, paddingBottom: 40, backgroundColor: 'rgba(0,0,0,0.25)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', padding: space.screen, paddingBottom: 40, backgroundColor: 'rgba(8,25,58,0.25)' },
   hintLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', alignItems: 'center' },
   card: { borderRadius: radius.card, backgroundColor: color.bg, overflow: 'hidden' },
   title: { fontSize: type.small, color: color.muted, textAlign: 'center', paddingVertical: 14 },

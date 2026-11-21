@@ -12,8 +12,8 @@ const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets')
 const svg = readFileSync(join(assets, 'mark.svg'), 'utf8')
 const dir = mkdtempSync(join(tmpdir(), 'nest-icons-'))
 
-function render(out, canvas, mark, bg) {
-  const art = svg.replace('<svg ', `<svg width="${mark}" height="${mark}" `)
+function render(out, canvas, mark, bg, ink) {
+  const art = (ink ? svg.replace(/fill="#[0-9a-fA-F]{6}"/, `fill="${ink}"`) : svg).replace('<svg ', `<svg width="${mark}" height="${mark}" `)
   const html = `<!doctype html><html><head><style>html,body{margin:0;width:${canvas}px;height:${canvas}px;overflow:hidden;background:${bg}}
 body{display:flex;align-items:center;justify-content:center}svg{display:block;flex-shrink:0}</style></head><body>${art}</body></html>`
   const file = join(dir, `${out}.html`)
@@ -26,7 +26,7 @@ body{display:flex;align-items:center;justify-content:center}svg{display:block;fl
 }
 
 try {
-  render('icon.png', 1024, 1024, '#ffffff') // the mark's ink spans ~79% of its box, so it fills ~79% of the tile (Nico, 21 Nov)
+  render('icon.png', 1024, 1024, '#0b3d91', '#ffffff') // the mark's ink spans ~79% of its box, so it fills ~79% of the tile (Nico, 21 Nov)
   render('splash-icon.png', 1024, 480, 'transparent')
   render('mark@3x.png', 288, 288, 'transparent')
 } finally {

@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
 import { TOUR } from '../lib/tour';
 
-export const DIM = 'rgba(10,10,10,0.42)';
+export const DIM = 'rgba(8,25,58,0.42)'; // the scheme's very dark blue, dimmed
 
 export function TourHint({ step, delay }: { step: number; delay: number }) {
   const shown = useRef(new Animated.Value(0)).current;
@@ -21,7 +21,7 @@ export function TourHint({ step, delay }: { step: number; delay: number }) {
   );
 }
 
-export const tourText = { fontSize: 22, fontWeight: '700', color: '#ffffff', textAlign: 'center', paddingHorizontal: 32 } as const;
+export const tourText = { fontSize: 22, fontWeight: '700', color: '#eef4fd', textAlign: 'center', paddingHorizontal: 32 } as const;
 
 const s = StyleSheet.create({
   layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: DIM },

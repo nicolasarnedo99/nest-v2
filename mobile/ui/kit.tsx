@@ -50,7 +50,7 @@ export function Button({ title, onPress, kind = 'primary', disabled }:
 
 const pillTone = {
   solid: { bg: color.primary, fg: color.onPrimary },
-  quiet: { bg: color.quiet, fg: '#333333' },
+  quiet: { bg: color.quiet, fg: color.text },
   error: { bg: color.errorBg, fg: color.error },
 } as const
 
