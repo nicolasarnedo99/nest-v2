@@ -1,4 +1,6 @@
-# Turtle
+# Nest
+
+**Nest v2 is the Circle version.** The iPhone app runs on Arc testnet, Circle's chain, where USDC is the gas token: the phone's WDK wallet holds Circle's USDC, pays its own gas in USDC (about 0.0024 USDC per buy), buys stand-in shares of S&P 500 companies from an index seller on Arc, and pays the shop, the merchant lookup and the Bitrefill mirror over x402 in USDC, settled by Circle's x402 Facilitator Service. Test funds come in one tap (5 USDC from the server's supply) or from faucet.circle.com. A daily budget caps what the chat agent may spend. [docs/funded-nest.md](docs/funded-nest.md) measures what paying for a merchant lookup buys, in the format of Circle's Funded Agent Index. The rest of this README describes the original version (v1: Tether's USD₮0 on Sepolia), whose server routes the same server still runs unchanged; where v2 differs, the section says so.
 
 A card purchase comes in. A small model running on this machine decides which listed company the merchant belongs to, or that it belongs to none. If it names one, a wallet buys a little of that company's stock. The model runs through Tether's QVAC SDK and the wallet is a Tether WDK account, paying with a test copy of the USD₮0 token contract on Ethereum's Sepolia testnet.
 
@@ -53,7 +55,9 @@ The page lets you send a simulated card event and watch it be classified and, wh
 
 ## Phone app
 
-`mobile/` is the same idea as an iPhone app: the model runs on the phone through QVAC, the wallet is a WDK account in the app, and a purchase is a sponsored transaction. The wallet is an EIP-7702 account, so it holds no ETH. Candide's public Sepolia bundler and paymaster pay the gas, and the app sends `buy` to the seller contract itself. It does not need the Mac, the server or Tailscale. The phone enforces the same 0.10 minimum buy and 0.01 fee limit before it signs, with no daily cap. Two optional limits, both off until set in Setup or Settings, cap one stock buy and refuse a chat order above a chosen price before it is signed.
+`mobile/` is the same idea as an iPhone app: the model runs on the phone through QVAC, the wallet is a WDK account in the app, and a purchase is a sponsored transaction. The wallet is an EIP-7702 account, so it holds no ETH. Candide's public Sepolia bundler and paymaster pay the gas, and the app sends `buy` to the seller contract itself. It does not need the Mac, the server or Tailscale. The phone enforces the same 0.10 minimum buy and 0.01 fee limit before it signs, with no daily cap.
+
+In v2 the wallet is a plain WDK EVM account on Arc testnet (chain 5042002, `mobile/wdk.config.js`, `mobile/index.ts`) with no paymaster or bundler: the phone sends `buy` to the index seller on Arc (`contracts/deployments/arc-index.json`) as an ordinary transaction, sets its fee explicitly because Arc drops anything under its 20 gwei floor, refuses gas above 0.01 USDC, and checks the USDC balance covers the buy and its gas before it signs. Each entry shows the gas it paid. Two optional limits, both off until set in Setup or Settings, cap one stock buy and refuse a chat order above a chosen price before it is signed.
 
 The app's display name is Nest. The bundle id is `dev.nicolasarnedo.nest2`, so it installs next to v1 (`dev.nicolasarnedo.turtle`); its mark is blue to tell the two apart.
 
@@ -91,7 +95,7 @@ The phone cannot run the model while the app is in the background, so a card tap
 
 Apple Pay inside another app, Careem for example, never fires the Wallet Transaction automation, so for those payments tell Nest in Chat: "I just paid 45 dirhams at Careem". After you confirm the card it shows, Nest decides that payment exactly like a card tap and invests your share; the line above the message field shows how it goes.
 
-Candide documents its public sponsorship as funded by a policy and does not promise it on Sepolia. It worked without a key when this was built; if it stops, the app needs a free dashboard key and a private policy id.
+Candide documents its public sponsorship as funded by a policy and does not promise it on Sepolia (v1 only; v2 has no sponsor). It worked without a key when this was built; if it stops, the app needs a free dashboard key and a private policy id.
 
 ## Merchant lookup service
 
@@ -105,11 +109,13 @@ To deploy it to morty, run `scripts/deploy-lookup.sh`. It copies the service and
 
 Check a running instance, local or public, with `npx tsx scripts/x402-smoke.ts <url>`.
 
+**v2 on the same server.** When `CIRCLE_API_KEY` (a testnet key from console.circle.com) is in the env file, the service also mounts the lookup, the shop and the Bitrefill mirror under `/arc`: they ask for USDC on Arc testnet (`eip155:5042002`, `0x3600…0000`, EIP-712 "USDC" version "2") and settle through Circle's facilitator, which pays the gas; fees go to the relayer's address on Arc. `/arc/faucet` sends 5 USDC from the relayer's Arc supply to a wallet, once per wallet a day, ten an hour; refill the relayer from faucet.circle.com. The phone reaches all of them from the lookup agent's origin plus `/arc`, so v2 needs no ERC-8004 records of its own. v1's routes are unchanged, but v1's code has no `/arc`, so **deploy the server from this repository only**.
+
 ## Shopping agent
 
 Nest's chat buys things you ask for. You type "find me AirPods under 700 dirhams", the on-device model turns that into a search, and the app shows matching products with their Amazon.ae prices. Tap Buy, check the total in the confirm sheet, tap Confirm, and Nest pays in USD₮0 over x402 from its own wallet. The model only reads the request; a payment starts only from Buy and then Confirm.
 
-No store takes USD₮0 from an agent today, so the order goes to a demo shop of our own, which never ships anything. Every order says "Demo order, not shipped". The shop's catalog is 17 real Amazon.ae products. Each price is either a recorded price, read on the date shown, or a sample price that could not be confirmed. AED converts to USD₮0 at 3.6725. Shopping has no size or daily limit; every order is confirmed first.
+No store takes USD₮0 from an agent today, so the order goes to a demo shop of our own, which never ships anything. Every order says "Demo order, not shipped". The shop's catalog is 17 real Amazon.ae products. Each price is either a recorded price, read on the date shown, or a sample price that could not be confirmed. AED converts to USD₮0 at 3.6725. Shopping has no size or daily limit; every order is confirmed first. In v2 orders and lookups pay USDC on Arc through `/arc`, and a daily agent budget (50 USDC unless changed in Settings) refuses an order or lookup over what is left before anything is signed.
 
 The shop runs inside the merchant lookup service, under `/shop`, on the same port and Funnel host, and is registered on Sepolia as its own ERC-8004 agent ("Nest demo shop", agent 11439, `contracts/deployments/shop.json`). The phone finds it through the registry and only pays the agent's wallet. A quote is signed by the service, expires after 10 minutes and can be paid once; the order charges exactly the quoted amount. `scripts/deploy-lookup.sh` ships the shop with the lookup. `SHOP_QUOTE_SECRET` (hex, at least 32 bytes) keeps quotes valid across restarts; without it the service makes a new secret at each start.
 
