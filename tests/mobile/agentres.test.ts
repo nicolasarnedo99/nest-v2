@@ -21,19 +21,18 @@ describe('Agentic Reservations: the one marketplace service Nest pays, in real U
   it('knows a restaurant search, and sends only the words that narrow it', () => {
     expect(isRestaurantSearch('restaurant West Village')).toBe(true);
     expect(isRestaurantSearch('italian dinner in brooklyn')).toBe(true);
+    expect(isRestaurantSearch('Dinner reservation for tonight')).toBe(true);
     expect(isRestaurantSearch('eSIM spain')).toBe(false);
     const url = discoveryUrl('Find me a restaurant in the West Village.');
     expect(url.origin + url.pathname).toBe('https://agentres.dev/api/discover/restaurants');
-    // the place goes to the catalog's neighborhood filter: as a full-text word it matched nothing, and the catalog came back from "A"
-    expect(url.searchParams.get('neighborhood')).toBe('west village');
-    expect(url.searchParams.has('query')).toBe(false);
+    // a named place is the whole query, as in the API's own example ("italian west village"): the neighborhood filter alone found
+    // nothing on 23 Nov, and the request's other words ("reservation four people") matched nothing either
+    expect(url.searchParams.get('query')).toBe('west village');
     expect(url.searchParams.get('fields')).toBe('full');
-    // Nico's request on 23 Nov: its other words ("reservation four people") went to full-text search and matched nothing, so it paid for no answer
-    const four = discoveryUrl('Find me a dinner reservation for four people in the West Village.');
-    expect([four.searchParams.get('neighborhood'), four.searchParams.has('query')]).toEqual(['west village', false]);
+    expect(discoveryUrl('Find me a dinner reservation for four people in the West Village.').searchParams.get('query')).toBe('west village');
+    expect(discoveryUrl('Finding me to restaurant in the West Village.').searchParams.get('query')).toBe('west village'); // Whisper's mishearing
     expect(discoveryUrl('italian food').searchParams.get('query')).toBe('italian'); // no place: the words are the search
     expect(discoveryUrl('a restaurant').searchParams.has('query')).toBe(false); // nothing left to narrow by
-    expect(discoveryUrl('a restaurant').searchParams.has('neighborhood')).toBe(false);
   });
 
   it('reads restaurants strictly: known fields only, links only if http(s)', () => {

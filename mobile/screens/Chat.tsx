@@ -120,6 +120,15 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
     if (spoken === undefined) setDraft('');
     add({ from: 'you', text: message, voice: spoken !== undefined }); setThinking(true); setNoting(null);
     try {
+      // A restaurant ask goes straight to Circle's Agent Marketplace: the chat model was trained on products and payments only, and
+      // answered these with "What are you looking for?". shortcut: code routes it, until the model learns restaurant searches.
+      if (dine && isRestaurantSearch(message)) {
+        add({ from: 'nest', text: 'Looking in Circle\'s Agent Marketplace for restaurants.' });
+        const providers = await searchMarketplace('restaurant').catch(() => [] as Provider[]);
+        if (providers.length) add({ from: 'nest', text: '', marketplace: providers });
+        add({ from: 'nest', text: '', dining: { search: message } });
+        return;
+      }
       const intent = await ask(message);
       // A payment gets one message, the invest question, instead of the model's reply and then the question.
       if (intent.intent === 'paid') setNoting({ merchant: intent.merchant, amount: intent.amount });

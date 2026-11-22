@@ -11,7 +11,7 @@ export const AGENTRES: Expected & { payTo: string } = { network: 'eip155:8453', 
 export type Restaurant = { name: string; cuisine: string | null; place: string | null; price: string | null; website: string | null; specials: string[] };
 
 const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-const FOOD = /^(restaurants?|dinner|lunch|brunch|breakfast|eat|eating|food|bistro|trattoria|sushi|pizza|steakhouse|tapas)$/;
+const FOOD = /^(restaurants?|reservations?|dinner|lunch|brunch|breakfast|eat|eating|food|bistro|trattoria|sushi|pizza|steakhouse|tapas)$/;
 // Words that only say "a restaurant, please": the catalog's full-text search over name, cuisine, city and neighborhood can't use them.
 const FILLER = new Set(['find', 'me', 'a', 'an', 'the', 'in', 'at', 'for', 'to', 'of', 'near', 'book', 'get', 'show', 'good', 'best', 'some',
   'restaurant', 'restaurants', 'table', 'place', 'places', 'somewhere', 'please', 'tonight', 'today']);
@@ -19,16 +19,14 @@ const HTTP = /^https?:\/\/[^\s/?#]+[^\s]*$/i;
 
 export const isRestaurantSearch = (search: string) => words(search).some(w => FOOD.test(w));
 
-// "… in the West Village" names a place: it goes to the catalog's neighborhood filter alone. As full-text words, the place matched
-// nothing (the catalog came back from "A"), and so did the rest of a request ("reservation four people"), so a paid search found nothing.
-// shortcut: with a place, cuisine words are dropped too; add a cuisine list if searches need "italian in soho".
-const MEALS = new Set(['dinner', 'lunch', 'brunch', 'breakfast', 'eat', 'eating', 'food']);
+// "… in the West Village" names a place, and then the place is the whole query, as in the API's own example ("italian west village").
+// The neighborhood filter alone found nothing (23 Nov), and the rest of a request ("reservation four people") matches nothing either.
+const MEALS = new Set(['dinner', 'lunch', 'brunch', 'breakfast', 'eat', 'eating', 'food', 'reservation', 'reservations']);
 export function discoveryUrl(search: string): URL {
   const url = new URL(URL_BASE);
   const place = /\b(?:in|near|around)\s+(?:the\s+)?([\p{L}\s'-]+?)\s*[.!?]*$/iu.exec(search.trim())?.[1];
-  const query = words(search).filter(w => !FILLER.has(w) && !MEALS.has(w)).join(' ');
-  if (place) url.searchParams.set('neighborhood', words(place).join(' '));
-  else if (query) url.searchParams.set('query', query);
+  const query = place ? words(place).join(' ') : words(search).filter(w => !FILLER.has(w) && !MEALS.has(w)).join(' ');
+  if (query) url.searchParams.set('query', query);
   url.searchParams.set('fields', 'full');
   url.searchParams.set('limit', '10');
   return url;
