@@ -67,3 +67,21 @@ describe('chat history: kept on the phone, read back strictly', () => {
     expect(kept.at(-1)!.id).toBe(CHAT_LIMIT + 6);
   });
 });
+
+describe('chat history: Agentic Reservations searches', () => {
+  const restaurant = { name: 'Via Carota', cuisine: 'Italian', place: 'West Village', price: '$$$', website: 'https://viacarota.com', specials: ['🍝 3x Fly on dinner'] };
+  const tx = `0x${'cd'.repeat(32)}`;
+  it('keeps a paid search with its restaurants and Base transaction', () => {
+    const paid: ChatMessage = { id: 1, from: 'nest', text: '', dining: { search: 'restaurant west village', restaurants: [restaurant], transaction: tx } };
+    expect(parseChat(saveChat([paid])).messages).toEqual([paid]);
+  });
+  it('brings back an unpaid offer as a plain line, so reopening the chat never offers to pay it again', () => {
+    const offer: ChatMessage = { id: 2, from: 'nest', text: '', dining: { search: 'restaurant west village' } };
+    expect(parseChat(saveChat([offer])).messages).toEqual([{ id: 2, from: 'nest', text: 'Agentic Reservations search offered, not paid' }]);
+  });
+  it('drops a paid search with a bad link or transaction', () => {
+    const bad = (extra: object) => parseChat(JSON.stringify([{ id: 3, from: 'nest', text: '', dining: { search: 's', restaurants: [restaurant], transaction: tx, ...extra } }])).messages;
+    expect(bad({ restaurants: [{ ...restaurant, website: 'javascript:alert(1)' }] })).toEqual([]);
+    expect(bad({ transaction: '0xnope' })).toEqual([]);
+  });
+});

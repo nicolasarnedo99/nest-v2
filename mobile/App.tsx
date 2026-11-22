@@ -27,6 +27,7 @@ import { brandIndex, explain, placeMerchant, type BrandIndex, type BrandTable } 
 import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget';
 import { parseLog, receivedEntry, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
 import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, walletSigner, type Requirement } from './lib/x402';
+import { paidDiscovery } from './lib/agentres';
 import { orderUrl, type ShopQuote } from './lib/shop';
 import { mirrorOrderUrl, packageLabel, paidMirrorOrder, type MirrorQuote } from './lib/mirror';
 import { BitrefillSession } from './lib/bitrefill';
@@ -768,6 +769,12 @@ export default function App() {
   };
 
   // Only Confirm in the Bitrefill sheet calls this: the shop order's rules, paid to the mirror agent's wallet in USDC on Arc. Bitrefill is never paid.
+  // Agentic Reservations: one paid search (0.01 USDC, real USDC on Base), only after the chat's Pay tap.
+  const dine = (search: string) => {
+    if (!wallet.address) return Promise.reject(new Error('The wallet is not open yet'));
+    return paidDiscovery({ search, signer: walletSigner(wallet.address, data => wallet.extension().signTypedData(data)), agentBudget: agentBudgetNow() });
+  };
+
   const orderMirror = async (agent: ShopAgent, { token, quote, wouldPay }: MirrorQuote, progress: (paying: Paying) => void, onStart?: (at: number) => void): Promise<Ordered> => {
     if (!wallet.address) return { error: 'The wallet is not open yet', expired: false };
     if (busyRef.current) return { error: 'Nest is finishing the last purchase and its invest, try again in a moment', expired: false };
@@ -836,7 +843,7 @@ export default function App() {
         left={<Page title="Portfolio"><Portfolio entries={results} balance={balance} address={wallet.address} walletError={wallet.error} spent={spent} addTestFunds={addTestFunds} /></Page>}
         right={<Page title="Activity"><Activity items={results} logNote={logNote} onOpen={setOpenEntry} /></Page>}
         middle={<Chat key={chatKey} model={loadError ? { state: 'error', message: loadError } : ready ? { state: 'ready' } : { state: 'loading' }} loadHistory={loadChat} saveHistory={keepChat} ask={ask} voice={voice} hear={hear} shop={shop} order={order}
-          bitrefill={bitrefill} mirror={mirror} orderMirror={orderMirror} notePayment={notePayment} readReceipt={readReceipt} // receipt OCR
+          bitrefill={bitrefill} mirror={mirror} orderMirror={orderMirror} dine={dine} notePayment={notePayment} readReceipt={readReceipt} // receipt OCR
           receiptsOff={strategies.receipts === 'off'} receiptHint={tourStep === 1 ? TOUR[1] : undefined} onReceiptOpen={open => moveTour({ receipt: open })}
           entries={results} strategies={strategies} retryBuy={retryBuy} openEntry={at => { const found = results.find(item => item.at === at); if (found) { Keyboard.dismiss(); setOpenEntry(found.id); } }}
           header={<Header onSettings={() => openSheet('settings')} />} />} />

@@ -3,7 +3,7 @@
 export type Provider = { name: string; line: string; website: string | null; price: string | null; networks: string[] }; // price: lowest USDC, base units
 
 const URL_BASE = 'https://api.circle.com/v2/x402/discovery/resources';
-const SHOWN = 3;
+const SHOWN = 10; // the chat shows 3 and folds the rest (fold.ts)
 const LINE = 80;
 // USDC per network, so a price is shown only for a token Nest knows is USDC (6 decimals). EVM addresses compare case-insensitively.
 const USDC: Record<string, string> = {
@@ -37,7 +37,7 @@ function parseItem(raw: unknown): Item | null {
 
 const isUsdc = ({ network, asset }: Accept) => USDC[network] !== undefined && (network.startsWith('eip155:') ? asset.toLowerCase() : asset) === USDC[network];
 
-// The providers whose name, one-line description or tags name a query word (a whole word or the start of one), first found first, at most 3.
+// The providers whose name, one-line description or tags name a query word (a whole word or the start of one), first found first, at most 10.
 export function marketplaceProviders(body: unknown, query: string): Provider[] {
   const b = obj(body);
   if (!b || b.x402Version !== 2 || !Array.isArray(b.items)) throw new Error("Circle's Discovery API returned an unreadable answer");

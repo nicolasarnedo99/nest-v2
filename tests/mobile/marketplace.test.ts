@@ -46,10 +46,10 @@ describe('Circle Agent Marketplace: show-only discovery, parsed strictly', () =>
     expect(marketplaceProviders(body, 'the by')).toEqual([]);
   });
 
-  it('shows at most 3 providers and trims long lines', () => {
-    const many = { ...body, items: ['a', 'b', 'c', 'd'].map(n => item({ name: `Coffee ${n}`, description: `coffee ${'x'.repeat(200)}` }, '', [])) };
+  it('returns at most 10 providers (the chat shows 3 and folds the rest) and trims long lines', () => {
+    const many = { ...body, items: 'abcdefghijk'.split('').map(n => item({ name: `Coffee ${n}`, description: `coffee ${'x'.repeat(200)}` }, '', [])) };
     const found = marketplaceProviders(many, 'coffee');
-    expect(found.map(p => p.name)).toEqual(['Coffee a', 'Coffee b', 'Coffee c']);
+    expect(found.map(p => p.name)).toEqual('abcdefghij'.split('').map(n => `Coffee ${n}`));
     expect(found[0].line.length).toBeLessThanOrEqual(80);
     expect(found[0].line.endsWith('…')).toBe(true);
   });

@@ -16,6 +16,8 @@ import { bitrefillKind, type BitrefillItem, type BitrefillSession } from '../lib
 import { bitrefillSearches, packageLabel, quoteMirror, type MirrorQuote } from '../lib/mirror';
 import type { ChatMessage as Message } from '../lib/chat-history';
 import { searchMarketplace, type Provider } from '../lib/marketplace';
+import { FOLD, folded } from '../lib/fold';
+import { isRestaurantSearch, type Restaurant } from '../lib/agentres';
 import type { Entry } from '../lib/log';
 import type { Strategies } from '../lib/settings';
 import { amountFor } from '../lib/strategy';
@@ -55,14 +57,16 @@ const voiceHint = (voice: Voice) => voice.state === 'ready' ? 'Ask Nest…'
   : 'Ask Nest…  (no voice)';
 const DOUBLE_TAP_MS = 300;
 
+type Table = { restaurant: Restaurant; confirming: boolean }; // a restaurant opened in the chat
 type Started = (at: number) => void; // the `at` of the activity entry a payment wrote
 const ignore = (_paying: Paying) => undefined; // the ring reads the entry, not the live x402 steps
 
-export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, order, bitrefill, mirror, orderMirror, notePayment, readReceipt, header,
+export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, order, bitrefill, mirror, orderMirror, dine, notePayment, readReceipt, header,
   entries, strategies, retryBuy, openEntry, receiptHint, onReceiptOpen, receiptsOff }: { // receipt OCR: readReceipt
   model: ChatModel; loadHistory(): Message[]; saveHistory(messages: Message[]): void; ask(message: string): Promise<Intent>; voice: Voice; hear(path: string): Promise<string>; shop(): Promise<ShopAgent>;
   order(agent: ShopAgent, title: string, quote: ShopQuote, progress: (paying: Paying) => void, onStart: Started): Promise<Ordered>;
   bitrefill: (() => BitrefillSession) | null; mirror(): Promise<ShopAgent>; orderMirror(agent: ShopAgent, quote: MirrorQuote, progress: (paying: Paying) => void, onStart: Started): Promise<Ordered>;
+  dine?(search: string): Promise<{ restaurants: Restaurant[]; transaction: string | null }>; // Agentic Reservations, paid in real USDC on Base
   notePayment(merchant: string, amount: string, onStart: Started): boolean;
   entries: Entry[]; strategies: Strategies; retryBuy(at: number): boolean; openEntry(at: number): void;
   readReceipt(uri: string, contentType: string): Promise<string>; // receipt OCR: read by the receipt reader on Nest's server
@@ -83,6 +87,19 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
   const requote = useRef(new Map<number, () => void>()); // an order's Try again opens a fresh quote; kept for this launch only
   const nextId = useRef(messages.reduce((top, m) => Math.max(top, m.id + 1), 0));
   const confirming = useRef(false); // two quick taps can both pass the state check before the re-render
+  const [dining, setDining] = useState<number | null>(null); // the Agentic Reservations offer being paid
+  const [table, setTable] = useState<Table | null>(null);
+  // Pays the search once: the offer becomes its restaurants, or an error line; it is never offered again, so it can't be paid twice.
+  const payDining = async (id: number, search: string) => {
+    if (!dine || dining !== null) return;
+    setDining(id);
+    try {
+      const { restaurants, transaction } = await dine(search);
+      patch(id, m => ({ ...m, dining: { search, restaurants, transaction } }));
+    } catch (error) {
+      patch(id, m => ({ id: m.id, from: 'nest', text: `Agentic Reservations: ${text(error)}`, error: true }));
+    } finally { setDining(null); }
+  };
   const list = useRef<ScrollViewInstance>(null);
   const add = (message: Omit<Message, 'id'>) => setMessages(all => [...all, { id: nextId.current++, ...message }]);
   const patch = (id: number, change: (m: Message) => Message) => setMessages(all => all.map(m => m.id === id ? change(m) : m));
@@ -112,7 +129,7 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
         const fromShop = (async (): Promise<Omit<Message, 'id'>> => {
           try {
             const agent = await shop();
-            const products = (await searchShop(agent.endpoint, intent.query, maxAedFor(intent))).slice(0, 5);
+            const products = (await searchShop(agent.endpoint, intent.query, maxAedFor(intent))).slice(0, 10);
             return products.length ? { from: 'nest', text: '', products } : { from: 'nest', text: 'Nothing in the demo shop matches that.' };
           } catch (error) { return { from: 'nest', text: `Shop unavailable: ${text(error)}. Nothing was paid.`, error: true }; }
         })();
@@ -120,7 +137,7 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
           if (!bitrefill) return { from: 'nest', text: NOT_REGISTERED };
           try {
             const session = bitrefill();
-            const found = (await Promise.all(bitrefillSearches(intent, bitrefillKind(intent.query)).map(q => session.search(q.kind, q.query, q.country)))).flat().slice(0, 5);
+            const found = (await Promise.all(bitrefillSearches(intent, bitrefillKind(intent.query)).map(q => session.search(q.kind, q.query, q.country)))).flat().slice(0, 10);
             return found.length ? { from: 'nest', text: '', bitrefill: found } : { from: 'nest', text: 'Nothing on Bitrefill matches that.' };
           } catch (error) { return { from: 'nest', text: `Bitrefill unavailable: ${text(error)}. Nothing was paid.`, error: true }; }
         })();
@@ -129,6 +146,8 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
           ? { from: 'nest', text: '', marketplace: providers } : { from: 'nest', text: `Nothing for '${intent.query}' in Circle's Agent Marketplace yet` },
           (error): Omit<Message, 'id'> => { console.warn('Circle discovery failed:', error); return { from: 'nest', text: "Circle's Agent Marketplace is unreachable right now", error: true }; });
         for (const message of await Promise.all([fromShop, fromBitrefill, fromMarketplace])) add(message);
+        // A restaurant search: the one marketplace service Nest can pay, offered behind its own Pay tap.
+        if (dine && isRestaurantSearch(intent.query)) add({ from: 'nest', text: '', dining: { search: intent.query } });
       }
     } catch (error) { add({ from: 'nest', text: `The model failed: ${text(error)}`, error: true }); }
     finally { setThinking(false); }
@@ -318,21 +337,28 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
         <Pressable style={s.messages} onPress={tapped} accessibilityLabel="Messages" accessibilityHint="Opens a receipt to read"
           onAccessibilityTap={() => { if (!receiptOff()) pickReceipt(); }}>
         {messages.map(m => m.products
-          ? <View key={m.id} style={s.group}>
-              <Text style={s.label}>Demo shop (Amazon.ae prices)</Text>
-              {m.products.map(p => <ProductCard key={p.id} product={p} onBuy={() => void getQuote(p)} disabled={open} />)}
-            </View>
+          ? <Folded key={m.id} label="Demo shop (Amazon.ae prices)" items={m.products}
+              render={p => <ProductCard key={p.id} product={p} onBuy={() => void getQuote(p)} disabled={open} />} />
           : m.bitrefill
-          ? <View key={m.id} style={s.group}>
-              <Text style={s.label}>Bitrefill (live)</Text>
-              {m.bitrefill.map(i => <BitrefillCard key={i.slug} item={i} onBuy={() => void openBitrefill(i)} disabled={open} />)}
-            </View>
+          ? <Folded key={m.id} label="Bitrefill (live)" items={m.bitrefill}
+              render={i => <BitrefillCard key={i.slug} item={i} onBuy={() => void openBitrefill(i)} disabled={open} />} />
           : m.marketplace
-          ? <View key={m.id} style={s.group}>
-              <Text style={s.label}>In Circle's Agent Marketplace</Text>
-              {m.marketplace.map(p => <ProviderCard key={p.name} provider={p} />)}
-              <Text style={s.muted}>Found through Circle's Discovery API · not bought by Nest</Text>
-            </View>
+          ? <Folded key={m.id} label="In Circle's Agent Marketplace" items={m.marketplace} render={p => <ProviderCard key={p.name} provider={p} />}
+              note="Found through Circle's Discovery API · not bought by Nest" />
+          : m.dining
+          ? m.dining.restaurants
+            ? <Folded key={m.id} label="Agentic Reservations · paid 0.01 USDC on Base" items={m.dining.restaurants}
+                render={r => <RestaurantCard key={r.name} restaurant={r} onOpen={() => setTable({ restaurant: r, confirming: false })} />}
+                note={m.dining.restaurants.length ? 'Blackbird catalog, specials refreshed daily · real USDC, not a demo' : 'No Blackbird restaurant matches that (mostly New York and San Francisco)'}
+                link={m.dining.transaction ? { title: 'See the payment on Basescan ↗', url: `https://basescan.org/tx/${m.dining.transaction}` } : undefined} />
+            : <Card key={m.id} style={s.product}>
+                <Text style={s.label}>IN CIRCLE'S AGENT MARKETPLACE</Text>
+                <Text style={s.title}>Agentic Reservations</Text>
+                <Text style={s.muted}>Restaurants and today's specials from Blackbird, mostly New York and San Francisco</Text>
+                <Text style={s.muted}>0.01 USDC a search · real USDC on Base, paid over x402 from this phone</Text>
+                <Button title={dining === m.id ? 'Paying 0.01 USDC…' : 'Pay 0.01 USDC and search'} disabled={dining !== null}
+                  onPress={() => void payDining(m.id, m.dining!.search)} />
+              </Card>
           : m.run ? runLine(m)
           : <View key={m.id} style={[s.bubble, m.from === 'you' ? s.you : s.nest]}>
               {m.voice && <Text style={s.voiceLabel}>Voice message</Text>}
@@ -363,9 +389,51 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
       {receiptSheet}
       {sheet && <OrderSheet sheet={sheet} onConfirm={() => void confirm()} onRequote={() => void getQuote(sheet.product)}
         onClose={() => setSheet(null)} />}
+      {table && <RestaurantSheet table={table} onReserve={() => setTable({ ...table, confirming: true })} onClose={() => setTable(null)}
+        onConfirm={() => { add({ from: 'nest', text: `Demo reservation at ${table.restaurant.name}, table for 2 · nothing was booked` }); setTable(null); }} />}
       {bsheet && <BitrefillSheet sheet={bsheet} onPick={chosen => setBsheet({ ...bsheet, chosen } as BSheet)}
         onQuote={() => void quoteBitrefill(bsheet)} onConfirm={() => void confirmBitrefill()} onClose={() => setBsheet(null)} />}
     </View>
+  );
+}
+
+// One source's options in the chat: 3 on screen, the rest behind "Show N more".
+function Folded<T>({ label, items, render, note, link }: { label: string; items: T[]; render(item: T): ReactNode; note?: string; link?: { title: string; url: string } }) {
+  const [open, setOpen] = useState(false);
+  const shown = folded(items, open);
+  return (
+    <View style={s.group}>
+      <Text style={s.label}>{label}</Text>
+      {shown.items.map(render)}
+      <More total={items.length} open={open} hidden={shown.hidden} onToggle={() => setOpen(!open)} />
+      {note ? <Text style={s.muted}>{note}</Text> : null}
+      {link ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(link.url)}><Text style={s.moreText}>{link.title}</Text></Pressable> : null}
+    </View>
+  );
+}
+
+const restaurantLine = (r: Restaurant) => [r.cuisine, r.place, r.price].filter(Boolean).join(' · ');
+
+// Tapping opens the restaurant in Nest, never its website: the reservation stays in the chat.
+function RestaurantCard({ restaurant: r, onOpen }: { restaurant: Restaurant; onOpen(): void }) {
+  const line = restaurantLine(r);
+  return (
+    <Pressable accessibilityRole="button" accessibilityHint="Opens the restaurant to reserve" onPress={onOpen}>
+      <Card style={s.product}>
+        <Text style={s.title}>{r.name}</Text>
+        {line ? <Text style={s.muted}>{line}</Text> : null}
+        {r.specials.length ? <Text style={s.muted}>{r.specials.slice(0, 2).join(' · ')}</Text> : null}
+      </Card>
+    </Pressable>
+  );
+}
+
+function More({ total, open, hidden, onToggle }: { total: number; open: boolean; hidden: number; onToggle(): void }) {
+  if (total <= FOLD || (!open && hidden === 0)) return null;
+  return (
+    <Pressable accessibilityRole="button" onPress={onToggle} style={s.more}>
+      <Text style={s.moreText}>{open ? 'Show fewer' : `Show ${hidden} more`}</Text>
+    </Pressable>
   );
 }
 
@@ -379,17 +447,39 @@ function BitrefillCard({ item, onBuy, disabled }: { item: BitrefillItem; onBuy()
   );
 }
 
-// Tapping opens the seller's own site; Nest never pays these listings.
+// A listing to read, not a link: the chat never sends you out to a seller's site.
 function ProviderCard({ provider: p }: { provider: Provider }) {
   const details = [p.price === null ? null : `from ${money(BigInt(p.price))} USDC`, p.networks.join(', ') || null].filter(Boolean).join(' · ');
   return (
-    <Pressable disabled={p.website === null} accessibilityRole={p.website === null ? undefined : 'link'} onPress={() => { if (p.website) void Linking.openURL(p.website); }}>
-      <Card style={s.product}>
-        <Text style={s.title}>{p.name}{p.website ? ' ↗' : ''}</Text>
-        {p.line ? <Text style={s.muted}>{p.line}</Text> : null}
-        {details ? <Text style={s.muted}>{details}</Text> : null}
-      </Card>
-    </Pressable>
+    <Card style={s.product}>
+      <Text style={s.title}>{p.name}</Text>
+      {p.line ? <Text style={s.muted}>{p.line}</Text> : null}
+      {details ? <Text style={s.muted}>{details}</Text> : null}
+    </Card>
+  );
+}
+
+// A paid restaurant result, opened in Nest: its specials, then a reservation that stops before booking, and says so.
+function RestaurantSheet({ table, onReserve, onConfirm, onClose }: { table: Table; onReserve(): void; onConfirm(): void; onClose(): void }) {
+  const r = table.restaurant;
+  return (
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <ScrollView style={s.sheet} contentContainerStyle={s.sheetBody}>
+        <Text style={s.label}>{table.confirming ? 'CONFIRM RESERVATION' : 'AGENTIC RESERVATIONS'}</Text>
+        <Text style={s.heading}>{r.name}</Text>
+        {restaurantLine(r) ? <Text style={s.muted}>{restaurantLine(r)}</Text> : null}
+        {!table.confirming && <Card style={s.step}>
+          <Text style={s.title}>Today's specials</Text>
+          {r.specials.length ? r.specials.map(sp => <Text key={sp} style={s.muted}>{sp}</Text>) : <Text style={s.muted}>No specials today</Text>}
+        </Card>}
+        {table.confirming && <Card style={s.step}>
+          <Text style={s.total}>Table for 2</Text>
+          <Text style={s.muted}>Demo reservation · nothing is booked: a real one needs a linked Resy account</Text>
+        </Card>}
+        <Button title={table.confirming ? 'Confirm' : 'Reserve a table'} onPress={table.confirming ? onConfirm : onReserve} />
+        <Button kind="secondary" title="Cancel" onPress={onClose} />
+      </ScrollView>
+    </Modal>
   );
 }
 
@@ -398,6 +488,8 @@ function BitrefillSheet({ sheet, onPick, onQuote, onConfirm, onClose }: {
 }) {
   const quoted = 'quote' in sheet ? sheet.quote : null;
   const q = quoted?.quote ?? null;
+  const [open, setOpen] = useState(false);
+  const packages = folded(sheet.packages, open, sheet.chosen); // the picked package is never folded away
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <ScrollView style={s.sheet} contentContainerStyle={s.sheetBody}>
@@ -407,12 +499,13 @@ function BitrefillSheet({ sheet, onPick, onQuote, onConfirm, onClose }: {
         {sheet.notice && <Text style={s.error}>{sheet.notice}</Text>}
         {sheet.state === 'loading' && <Text style={s.muted}>Getting the packages from Bitrefill…</Text>}
         {sheet.state === 'pick' && <>
-          {sheet.packages.map((p, i) => (
+          {packages.items.map((p, i) => (
             <Pressable key={p.value} accessibilityRole="radio" accessibilityState={{ selected: i === sheet.chosen }} onPress={() => onPick(i)}
               style={[s.package, i === sheet.chosen && s.packageOn]}>
               <Text style={s.title}>{p.value}</Text>
               <Text style={s.muted}>{p.priceUsd} USD at Bitrefill</Text>
             </Pressable>))}
+          <More total={sheet.packages.length} open={open} hidden={packages.hidden} onToggle={() => setOpen(!open)} />
           <Button title="Get the price" onPress={onQuote} />
           <Button kind="secondary" title="Cancel" onPress={onClose} />
         </>}
@@ -518,4 +611,6 @@ const s = StyleSheet.create({
   error: { fontSize: type.small, color: color.error },
   ask: { gap: 6 },
   yes: { alignSelf: 'flex-start', minWidth: 96, marginTop: 4 },
+  more: { alignSelf: 'flex-start', paddingVertical: 6 },
+  moreText: { fontSize: type.small, fontWeight: '600', color: color.primary },
 });
