@@ -115,8 +115,9 @@ function AgentBudgetRow({ strategies, setLimit, left }: { strategies: Strategies
   </>;
 }
 
-export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds }: {
+export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds, circleWallet }: {
   models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null; addTestFunds(): Promise<TestFunds>;
+  circleWallet?: ReactNode; // the Circle Agent Wallet box (testnet), shown under this phone's own wallet
   strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void;
   onReplaySetup(): void; onClearChat(): void; onStartOver(): Promise<void>; memory: MemoryLog | null;
 }) {
@@ -164,6 +165,7 @@ export function Agent({ models, modelChoice, choose, choiceDisabled, status, str
           {address && <AddFunds address={address} add={addTestFunds} />}
         </View>
       </Card>
+      {circleWallet}
 
       <Card>
         <View style={s.row}><Text style={s.value}>Where things run</Text></View>

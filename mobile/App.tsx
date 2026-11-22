@@ -27,6 +27,8 @@ import { brandIndex, explain, placeMerchant, type BrandIndex, type BrandTable } 
 import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget';
 import { parseLog, receivedEntry, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
 import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, walletSigner, type Requirement } from './lib/x402';
+import { circleSigner } from './lib/circle';
+import { CircleWalletCard, useCircleWallet } from './screens/CircleWallet';
 import { paidDiscovery } from './lib/agentres';
 import { orderUrl, type ShopQuote } from './lib/shop';
 import { mirrorOrderUrl, packageLabel, paidMirrorOrder, type MirrorQuote } from './lib/mirror';
@@ -202,6 +204,7 @@ export default function App() {
   };
   // The agent's budget for orders and lookups, read when each one is counted, so a change in Settings applies to the next.
   const agentBudgetNow = () => ({ store: agentStore, cap: agentBudget(strategiesNow.current) });
+  const circle = useCircleWallet(); // the Circle Agent Wallet (testnet), when logged in from Settings
   const setLimit = (key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null) => {
     const { [key]: _old, ...rest } = strategiesNow.current;
     const next = micro === null ? rest : { ...rest, [key]: micro };
@@ -456,11 +459,14 @@ export default function App() {
         let found: Awaited<ReturnType<typeof paidLookup>> | undefined;
         // No URL fallback: an agent the registry cannot resolve is never paid.
         const agent = await resolveAgent(resolveClient, { registry: config.lookup.registry as Address, agentId: BigInt(config.lookup.agentId) }).catch(error => { console.warn('ERC-8004 resolve failed:', error); return null; });
+        const circlePays = circle.now.current?.payLookups ? circle.now.current.session : null;
         if (!agent) setLookup(id, { state: 'paying', error: `Lookup unavailable: could not resolve agent #${config.lookup.agentId}` });
+        // Never this phone's wallet instead: with Circle chosen, an expired session refuses the lookup, so the payer is always the one chosen.
+        else if (circlePays && Date.now() >= circlePays.expiresAt) setLookup(id, { state: 'paying', error: 'Lookup unavailable: the Circle Agent Wallet session expired, log in again in Settings' });
         else {
           try {
             found = await paidLookup({ url: arcEndpoint(agent.endpoint), merchant: name, budget, agentBudget: agentBudgetNow(),
-              signer: walletSigner(wallet.address, data => wallet.extension().signTypedData(data)),
+              signer: circlePays ? circleSigner(circlePays) : walletSigner(wallet.address, data => wallet.extension().signTypedData(data)),
               expected: { ...X402, maxAmount: MAX_FEE, payTo: agent.wallet } });
           } catch (error) {
             setLookup(id, { state: 'paying', error: error instanceof LookupFailed ? error.message : `Lookup unavailable: ${String(error)}` });
@@ -854,7 +860,7 @@ export default function App() {
         <Agent models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
           status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts}
           onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={wallet.address} addTestFunds={addTestFunds}
-          agentLeft={agentLeftToday} />
+          agentLeft={agentLeftToday} circleWallet={<CircleWalletCard {...circle} />} />
       </Sheet>}
       </>}
     </KeyboardAvoidingView>
