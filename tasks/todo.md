@@ -1,5 +1,19 @@
 # Turtle preparation
 
+## Circle Agent Wallet on the phone, 23 Nov 2026 (testnet spike)
+
+Trace and decisions: tasks/circle-agent-wallet-mobile.md. Login is Auth V2 with node-forge RSA keys made on the phone.
+
+- [x] Phase 1 trace of @circle-fin/cli 1.4.0, go/no-go written
+- [x] Step 0: CLI agent wallet paid the /arc lookup on Arc testnet (0x3e56973f…93cb9)
+- [x] mobile/lib/circle.ts with tests first (login, wallet, balance, signer, refusals, keygen yields): 13 pass, 758 total
+- [x] Settings box (screens/CircleWallet.tsx), lookup pays from it when chosen; typecheck clean
+- [x] Settings froze on open (forge keygen chained setImmediate, a microtask on RN 0.88): sliced with setTimeout, regression test
+- [x] Release build on the iPhone; Nico logged in on the phone and saw the wallet
+- [x] Lookups paid by the Circle Agent Wallet from the phone: Battle.net 0xe65982f0…c803 (03:18), Spotify 0x93e54e3e…b09e (03:24)
+- [ ] Skipped: live Node check (the phone went first)
+- [ ] Open: the Battle.net lookup answered "not a listed company" although the table maps it to Microsoft; check the merchant name the entry shows
+
 ## Tether stack rebuild, 13 to 15 Nov (branch tether-stack)
 
 Plan: ~/.claude/plans/all-thrhe-set-high-cuddly-blossom.md. QVAC decides, WDK

@@ -24,3 +24,4 @@
 ## 20 Nov 2026 — naming
 - Nothing in Nest V1 is "v2": nest-v2 is a separate Circle app. Name new parts by what they are (index seller, stock seller, cases-sp500).
 - 2026-11-21: After `node mobile/scripts/icons.mjs`, the home-screen icon only changes once `mobile/ios` is regenerated (`expo prebuild`) or `assets/icon.png` is copied into `ios/Nest/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png`. A plain xcodebuild ships the old icon; two v2 builds went out with a stale one.
+- 2026-11-23: On React Native 0.88, setImmediate is a microtask shim, so a library that chains setImmediate (node-forge's async RSA keygen) freezes the app until it ends; Node tests cannot see it, since Node's setImmediate yields. Step long CPU work with setTimeout between slices, and test it with setImmediate stubbed to queueMicrotask.
