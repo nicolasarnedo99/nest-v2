@@ -7,7 +7,7 @@ import forge from '../../mobile/node_modules/node-forge/lib/index.js'; // the ap
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createLookupApp } from '../../server/lookup.js';
 import type { Store } from '../../mobile/lib/budget.js';
-import { CIRCLE, circleSigner, finishLogin, loginKeys, startLogin, usdcBalance, type CircleSession, type LoginKeys } from '../../mobile/lib/circle.js';
+import { CIRCLE, circleCall, circleSigner, finishLogin, loginKeys, startLogin, usdcBalance, type CircleSession, type LoginKeys } from '../../mobile/lib/circle.js';
 import { chainTerms, LookupFailed, paidLookup, type Expected } from '../../mobile/lib/x402.js';
 
 const EMAIL = 'nest@example.com';
@@ -42,12 +42,13 @@ function envelope(publicKeyPem: string, text: string): string {
 const jwt = (payload: object) => `${[{ alg: 'none' }, payload].map(p => Buffer.from(JSON.stringify(p)).toString('base64url')).join('.')}.sig`;
 const sha256 = (data: string | Buffer, encoding: 'utf8' | 'latin1' = 'utf8') => createHash('sha256').update(data as string, encoding).digest();
 
-function fakeCircle(operation: 'login' | 'bootstrap' = 'login') {
+const MINED = `0x${'ef'.repeat(32)}`;
+function fakeCircle(operation: 'login' | 'bootstrap' = 'login', transactionOutcome: object = { state: 'CONFIRMED', txHash: MINED }) {
   const device = { token: 'device-token', key: randomBytes(32).toString('base64') };
   const user = { token: jwt({ exp: Math.floor(Date.now() / 1000) + 3600 }), key: randomBytes(32).toString('base64') };
   const otpToken = jwt({ otpHead: HEAD });
   const calls: string[] = [];
-  const seen: { phoneKey?: string; deviceId?: string; typedData?: any; approve?: any } = {};
+  const seen: { phoneKey?: string; deviceId?: string; typedData?: any; approve?: any; execution?: any; polls?: number } = {};
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const fetch = async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = new URL(String(input));
@@ -64,6 +65,13 @@ function fakeCircle(operation: 'login' | 'bootstrap' = 'login') {
       expect(headers.get('x-device-id')).toBe(seen.deviceId);
     }
     const asUser = () => expect(headers.get('x-user-token')).toBe(user.token);
+    // A signing challenge (sig-1) answers with the signature; a transaction challenge (tx-1) answers with no encrypted body, as Circle may.
+    const challenge = /^(GET|POST) \/v1\/w3s\/sdk\/user\/challenges\/(sig-1|tx-1)(\/approve)?$/.exec(`${method} ${path}`);
+    if (challenge?.[3]) {
+      seen.approve = unaes(user.key, body);
+      return challenge[2] === 'sig-1' ? json(200, { data: { encrypt: aes(user.key, { data: { signature: SIGNATURE } }) } }) : json(200, {});
+    }
+    if (challenge) return json(200, { data: { encrypt: aes(user.key, { challengeId: challenge[2], publicKey: challengeKeys.publicKey, pinCodeUserShare: SHARE, requests: [], status: 'PENDING' }) } });
     switch (`${method} ${path}`) {
       case 'GET /config': return json(200, { appId: 'app-1' });
       case 'POST /v1/w3s/auth/deviceToken': return json(200, { data: { deviceToken: device.token, deviceEncryptionKey: device.key } });
@@ -101,11 +109,15 @@ function fakeCircle(operation: 'login' | 'bootstrap' = 'login') {
         seen.typedData = JSON.parse(data);
         return json(200, { data: { challengeId: 'sig-1' } });
       }
-      case 'GET /v1/w3s/sdk/user/challenges/sig-1':
-        return json(200, { data: { encrypt: aes(user.key, { challengeId: 'sig-1', publicKey: challengeKeys.publicKey, pinCodeUserShare: SHARE, requests: [], status: 'PENDING' }) } });
-      case 'POST /v1/w3s/sdk/user/challenges/sig-1/approve':
-        seen.approve = unaes(user.key, body);
-        return json(200, { data: { encrypt: aes(user.key, { data: { signature: SIGNATURE } }) } });
+      case 'POST /v1/w3s/user/transactions/contractExecution':
+        asUser(); seen.execution = JSON.parse(body);
+        return json(200, { data: { challengeId: 'tx-1' } });
+      case 'GET /v1/w3s/user/challenges/tx-1': // not yet, then done, as Circle answers while its bundler works
+        asUser(); seen.polls = (seen.polls ?? 0) + 1;
+        return json(200, { data: { challenge: seen.polls === 1 ? { status: 'IN_PROGRESS' } : { status: 'COMPLETE', correlationIds: ['t-9'] } } });
+      case 'GET /v1/w3s/transactions/t-9':
+        asUser();
+        return json(200, { data: { transaction: transactionOutcome } });
       default: return json(404, { message: `no route ${method} ${path}` });
     }
   };
@@ -165,6 +177,24 @@ describe('Circle login', () => {
     const circle = fakeCircle('bootstrap');
     await expect(startLogin(EMAIL, keys, circle.fetch)).rejects.toThrow('No agent wallets on this account yet');
     expect(circle.calls.some(call => call.includes('initialize'))).toBe(false);
+  });
+});
+
+describe('circleCall', () => {
+  const SELLER = '0xf46f48677e11aae0f3354aa69b2fa10c8fd8dbe8';
+  it('runs a contract call as a Circle transaction, approved with the derived PIN, and returns the hash once Circle says it is confirmed', async () => {
+    const circle = fakeCircle();
+    const session = await finishLogin(await startLogin(EMAIL, keys, circle.fetch), CODE, circle.fetch);
+    await expect(circleCall(session, { to: SELLER, data: '0xabcdef' }, circle.fetch)).resolves.toEqual({ transaction: MINED });
+    expect(circle.seen.execution).toMatchObject({ walletId: 'w-arc', sourceAddress: WALLET.address, blockchain: 'ARC-TESTNET', contractAddress: SELLER, callData: '0xabcdef' });
+    expect(circle.seen.execution.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(circle.seen.approve.pinType).toBe('AUTO');
+    expect(circle.seen.polls).toBe(2);
+  });
+  it("throws Circle's reason when the transaction fails, so nothing reads as bought", async () => {
+    const circle = fakeCircle('login', { state: 'FAILED', errorReason: 'EXECUTION_REVERTED', txHash: MINED });
+    const session = await finishLogin(await startLogin(EMAIL, keys, circle.fetch), CODE, circle.fetch);
+    await expect(circleCall(session, { to: SELLER, data: '0xabcdef' }, circle.fetch)).rejects.toThrow('Circle transaction FAILED: EXECUTION_REVERTED');
   });
 });
 

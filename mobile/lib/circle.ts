@@ -59,11 +59,15 @@ const plain = async (f: Fetch, method: 'GET' | 'POST', path: string, token?: str
   const json = await call(f, method, path, { ...(token ? { 'X-User-Token': token } : {}), ...headers }, body === undefined ? undefined : JSON.stringify(body));
   return json.data ?? json;
 };
-// The /sdk/ calls carry the app and device, and an encrypted body both ways.
-async function sdk(f: Fetch, who: { appId: string; deviceId: string }, token: string, method: 'GET' | 'POST', path: string, body?: string): Promise<string> {
+// The /sdk/ calls carry the app and device, and an encrypted body both ways (an approval may come back with none).
+async function sdkCall(f: Fetch, who: { appId: string; deviceId: string }, token: string, method: 'GET' | 'POST', path: string, body?: string): Promise<string | undefined> {
   const json = await call(f, method, path, { 'X-App-Id': who.appId, 'X-Device-Id': who.deviceId, Authorization: `Bearer ${token}`, 'X-User-Token': token }, body);
-  if (typeof json.data?.encrypt !== 'string') throw new Error(`Circle ${method} ${path} sent no encrypted answer`);
-  return json.data.encrypt;
+  return typeof json.data?.encrypt === 'string' ? json.data.encrypt : undefined;
+}
+async function sdk(f: Fetch, who: { appId: string; deviceId: string }, token: string, method: 'GET' | 'POST', path: string, body?: string): Promise<string> {
+  const encrypted = await sdkCall(f, who, token, method, path, body);
+  if (encrypted === undefined) throw new Error(`Circle ${method} ${path} sent no encrypted answer`);
+  return encrypted;
 }
 
 // The throwaway RSA key Circle wraps the login's OTP token to. Pure JS takes seconds on the phone, so it is made ahead of the login,
@@ -192,6 +196,13 @@ function approval(session: CircleSession, challenge: { publicKey?: unknown; pinC
   return { idempotencyKey: uuid(), pinhash: wrap(b64(pinhash)), hashPinhash: b64(sha256(pinhash)),
     additionalPinhash: { version: 0, pinhash: wrap(b64(legacy)), hashPinhash: b64(bytes(hex(sha256(legacy)))) }, deviceInfo: DEVICE, pinType: 'AUTO' };
 }
+// Fetch a challenge and approve it; Circle's decrypted answer, or null when it sends none (a transaction's approval).
+async function approve(f: Fetch, session: CircleSession, challengeId: string): Promise<any> {
+  const challenge = openJson(session.encryptionKey, await sdk(f, session, session.userToken, 'GET', `/v1/w3s/sdk/user/challenges/${challengeId}`));
+  const answer = await sdkCall(f, session, session.userToken, 'POST', `/v1/w3s/sdk/user/challenges/${challengeId}/approve`,
+    sealJson(session.encryptionKey, approval(session, challenge)));
+  return answer === undefined ? null : openJson(session.encryptionKey, answer);
+}
 
 // A Signer for paidRequest: Nest's checks run before signTypedData is ever called, so a refused 402 sends Circle nothing.
 export function circleSigner(session: CircleSession, f: Fetch = fetch): Signer {
@@ -203,12 +214,38 @@ export function circleSigner(session: CircleSession, f: Fetch = fetch): Signer {
         (_key, value) => (typeof value === 'bigint' ? value.toString() : value));
       const { challengeId } = await plain(f, 'POST', '/v1/w3s/user/sign/typedData', session.userToken, { walletId: session.walletId, data });
       if (typeof challengeId !== 'string') throw new Error('Circle sent no signing challenge');
-      const challenge = openJson(session.encryptionKey, await sdk(f, session, session.userToken, 'GET', `/v1/w3s/sdk/user/challenges/${challengeId}`));
-      const approved = openJson(session.encryptionKey, await sdk(f, session, session.userToken, 'POST', `/v1/w3s/sdk/user/challenges/${challengeId}/approve`,
-        sealJson(session.encryptionKey, approval(session, challenge))));
-      const signature = approved?.data?.signature;
+      const signature = (await approve(f, session, challengeId))?.data?.signature;
       if (typeof signature !== 'string' || !/^0x[0-9a-fA-F]+$/.test(signature)) throw new Error('Circle approved but sent no signature');
       return signature as `0x${string}`;
     },
   };
+}
+
+// Asks Circle every second, for a minute at most, until `done` says yes; Arc is final in about two seconds.
+async function poll<T>(ask: () => Promise<T>, done: (answer: T) => boolean, what: string): Promise<T> {
+  for (let i = 0; i < 60; i++) {
+    const answer = await ask();
+    if (done(answer)) return answer;
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  throw new Error(`Circle had not finished ${what} after a minute`);
+}
+
+// One contract call from the agent wallet, as a Circle transaction: Circle's bundler sends it (and on Arc testnet sponsored the gas),
+// and the hash comes back only once Circle reports the transaction confirmed.
+export async function circleCall(session: CircleSession, call: { to: string; data: string }, f: Fetch = fetch): Promise<{ transaction: `0x${string}` }> {
+  const { challengeId } = await plain(f, 'POST', '/v1/w3s/user/transactions/contractExecution', session.userToken, { idempotencyKey: uuid(),
+    walletId: session.walletId, sourceAddress: session.address, blockchain: 'ARC-TESTNET', contractAddress: call.to, callData: call.data, feeLevel: 'MEDIUM' });
+  if (typeof challengeId !== 'string') throw new Error('Circle sent no transaction challenge');
+  await approve(f, session, challengeId);
+  const { challenge } = await poll(() => plain(f, 'GET', `/v1/w3s/user/challenges/${challengeId}`, session.userToken),
+    (answer: any) => ['COMPLETE', 'FAILED', 'EXPIRED'].includes(answer?.challenge?.status), 'the approval');
+  const id = challenge.correlationIds?.[0];
+  if (challenge.status !== 'COMPLETE' || typeof id !== 'string') throw new Error(`Circle's approval ended ${challenge.status}`);
+  const { transaction } = await poll(() => plain(f, 'GET', `/v1/w3s/transactions/${id}`, session.userToken),
+    (answer: any) => ['CONFIRMED', 'COMPLETE', 'FAILED', 'CANCELLED', 'DENIED'].includes(answer?.transaction?.state), 'the transaction');
+  if (transaction.state !== 'CONFIRMED' && transaction.state !== 'COMPLETE')
+    throw new Error(`Circle transaction ${transaction.state}${typeof transaction.errorReason === 'string' ? `: ${transaction.errorReason}` : ''}`);
+  if (!/^0x[0-9a-fA-F]{64}$/.test(String(transaction.txHash))) throw new Error('Circle confirmed the transaction but sent no hash');
+  return { transaction: transaction.txHash };
 }
