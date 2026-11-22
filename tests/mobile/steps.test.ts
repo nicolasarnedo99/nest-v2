@@ -154,11 +154,11 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
     expect(decide).toEqual({ key: 'decide', state: 'done', title: 'Uber', detail: 'Names Careem · S&P 500 brand table on this phone · 0.02 s' });
   });
 
-  it('the lookup step names where the answer came from, and older entries without it read as demo data', () => {
+  it('the lookup step names who settled it and where the answer came from; older entries without a source read as demo data', () => {
     const done = { state: 'done', operator: 'Careem (Uber)', listedParent: 'Uber', fee: '0.01', agent: '11438' };
     const detail = (lookup: object) => t({ company: null, lookup, pay: bought }).find(step => step.key === 'lookup')!.detail;
-    expect(detail({ ...done, source: 'data provider' })).toBe('agent #11438 · x402 · data provider');
-    expect(detail(done)).toBe('agent #11438 · x402 · demo data');
+    expect(detail({ ...done, source: 'data provider' })).toBe('x402 · Circle facilitator · data provider');
+    expect(detail(done)).toBe('x402 · Circle facilitator · demo data');
   });
 
   it('an unlisted merchant tells the whole story: decide, paid lookup, owner, category, buy', () => {
@@ -168,7 +168,7 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
     const [decide, lookup, owner, category, buy] = steps;
     expect(decide!.title).toBe('No listed company');
     expect(decide!.detail).toBe('1.00 s · Qwen3 1.7B, fine-tuned'); // the lookup named the operator, so the model's guess is dropped
-    expect(lookup).toEqual({ key: 'lookup', state: 'done', title: 'Paid the lookup · 0.01 USDC', detail: 'agent #11438 · x402 · demo data', transaction: LOOKUP_TX });
+    expect(lookup).toEqual({ key: 'lookup', state: 'done', title: 'Paid the lookup · 0.01 USDC', detail: 'x402 · Circle facilitator · demo data', transaction: LOOKUP_TX });
     expect(owner).toEqual({ key: 'owner', state: 'done', title: 'Not a listed company', detail: 'operated by Delivery Hero' });
     expect(category).toEqual({ key: 'category', state: 'done', title: 'Food delivery → its leader, Uber', detail: 'matched on this phone · score 0.82' });
     expect(buy!.title).toBe('Bought 4.00 of Uber');
@@ -177,7 +177,7 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
   it('a listed owner names the owner once, and the buy does not repeat why', () => {
     const steps = t({ lookup: { state: 'done', operator: 'Careem', listedParent: 'Uber', fee: '0.01' }, pay: bought });
     expect(steps.map(step => step.key)).toEqual(['decide', 'lookup', 'owner', 'buy']);
-    expect(steps[1]!.detail).toBe('x402 · demo data');
+    expect(steps[1]!.detail).toBe('x402 · Circle facilitator · demo data');
     expect(steps[2]).toEqual({ key: 'owner', state: 'done', title: 'Owned by Uber', detail: 'operated by Careem · S&P 500' });
     expect(steps[3]!.detail).not.toMatch(/owner/);
   });
@@ -228,9 +228,12 @@ describe('orderTimeline: an order in the entry sheet, found → paid → investe
   it('says what was found and paid in two headlines, with the transaction on the paid step', () => {
     expect(orderTimeline({ order: bitrefill() })).toEqual([
       { key: 'found', state: 'done', title: 'Found on Bitrefill', detail: '1 ZAR · 0.07 USD, checked 2026-11-20' },
-      { key: 'paid', state: 'done', title: 'Paid 0.07 USDC', detail: 'x402 · agent #11442 · signed on this phone', transaction: TX },
+      { key: 'paid', state: 'done', title: 'Paid 0.07 USDC', detail: 'x402 · Circle facilitator · signed on this phone', transaction: TX },
     ]);
-    expect(orderTimeline({ order: bitrefill({ network: 'eip155:11155111' }) })[1]!.title).toBe('Paid 0.07 USD₮0'); // paid on Sepolia before the move
+    // v2 settles on Arc through Circle's facilitator; the ERC-8004 agent number (a Sepolia record) only describes orders paid there before the move
+    const sepolia = orderTimeline({ order: bitrefill({ network: 'eip155:11155111' }) })[1]!;
+    expect(sepolia.title).toBe('Paid 0.07 USD₮0');
+    expect(sepolia.detail).toBe('x402 · agent #11442 · signed on this phone');
   });
   it('shows a failed order as its error, and an unsettled one as paying', () => {
     expect(orderTimeline({ order: bitrefill({ state: 'paying', error: 'Order unavailable' }) })[1]).toMatchObject({ state: 'failed', title: 'Order unavailable' });

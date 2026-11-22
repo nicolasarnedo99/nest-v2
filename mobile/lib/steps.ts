@@ -84,7 +84,9 @@ export function orderTimeline({ order, invest, pay }: Paying): TimelineStep[] {
   const found: TimelineStep = order.seller === 'bitrefill'
     ? { key: 'found', state: 'done', title: 'Found on Bitrefill', detail: `${order.packageValue} · ${order.priceUsd} USD${checked}` }
     : { key: 'found', state: 'done', title: order.source === 'sample' ? 'Sample product' : 'Found on Amazon.ae', detail: `AED ${order.priceAed}${order.source === 'sample' ? '' : checked}` };
-  const via = `x402${order.agent ? ` · agent #${order.agent}` : ''} · signed on this phone`;
+  // On Arc Circle's facilitator settles; the ERC-8004 agent number is a Sepolia record, true only of orders paid there before the move
+  const settled = orderToken(order) === 'USDC' ? ' · Circle facilitator' : order.agent ? ` · agent #${order.agent}` : '';
+  const via = `x402${settled} · signed on this phone`;
   const paid: TimelineStep = order.error !== undefined ? { key: 'paid', state: 'failed', title: order.error, detail: via }
     : order.state === 'done' ? { key: 'paid', state: 'done', title: `Paid ${price}`, detail: via, ...(order.transaction ? { transaction: order.transaction } : {}) }
     : { key: 'paid', state: 'active', title: `Paying ${price}`, detail: order.signed ? "signed, waiting for the seller's settlement" : 'asking the seller' };
@@ -116,7 +118,8 @@ export function timeline(entry: Decided): TimelineStep[] {
   const out: TimelineStep[] = [{ key: 'decide', state: 'done', title: entry.company ?? 'No listed company', detail: decideDetail.filter(Boolean).join(' · ') }];
 
   if (at.lookup !== 'skipped' || lookup?.error !== undefined) {
-    const source = `${lookup?.agent ? `agent #${lookup.agent} · ` : ''}x402 · ${lookup?.source ?? 'demo data'}`; // entries before the source was recorded were all demo data
+    // a paid lookup was settled on Arc by Circle's facilitator; entries before the source was recorded were all demo data
+    const source = `x402 · ${lookup?.state === 'done' && lookup.error === undefined ? 'Circle facilitator · ' : ''}${lookup?.source ?? 'demo data'}`;
     out.push(lookup?.error !== undefined ? { key: 'lookup', state: at.lookup, title: lookup.error, detail: source }
       : lookup?.state === 'done' ? { key: 'lookup', state: 'done', title: `Paid the lookup · ${lookup.fee ?? '0.01'} USDC`, detail: source, ...tx(lookup.transaction) }
       : { key: 'lookup', state: 'active', title: 'Paying the lookup · 0.01 USDC', detail: source });
