@@ -22,11 +22,16 @@ describe('Agentic Reservations: the one marketplace service Nest pays, in real U
     expect(isRestaurantSearch('restaurant West Village')).toBe(true);
     expect(isRestaurantSearch('italian dinner in brooklyn')).toBe(true);
     expect(isRestaurantSearch('eSIM spain')).toBe(false);
-    const url = discoveryUrl('find me a restaurant in the West Village');
+    const url = discoveryUrl('Find me a restaurant in the West Village.');
     expect(url.origin + url.pathname).toBe('https://agentres.dev/api/discover/restaurants');
-    expect(url.searchParams.get('query')).toBe('west village');
+    // the place goes to the catalog's neighborhood filter: as a full-text word it matched nothing, and the catalog came back from "A"
+    expect(url.searchParams.get('neighborhood')).toBe('west village');
+    expect(url.searchParams.has('query')).toBe(false);
     expect(url.searchParams.get('fields')).toBe('full');
+    const italian = discoveryUrl('italian dinner in soho');
+    expect([italian.searchParams.get('query'), italian.searchParams.get('neighborhood')]).toEqual(['italian', 'soho']);
     expect(discoveryUrl('a restaurant').searchParams.has('query')).toBe(false); // nothing left to narrow by
+    expect(discoveryUrl('a restaurant').searchParams.has('neighborhood')).toBe(false);
   });
 
   it('reads restaurants strictly: known fields only, links only if http(s)', () => {

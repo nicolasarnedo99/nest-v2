@@ -148,7 +148,7 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
         for (const message of await Promise.all([fromShop, fromBitrefill, fromMarketplace])) add(message);
         // A restaurant search: the one marketplace service Nest can pay, offered behind its own Pay tap.
         // The user's own words count too: the model may keep only the place ("West Village") as the query.
-        if (dine && (isRestaurantSearch(intent.query) || isRestaurantSearch(message))) add({ from: 'nest', text: '', dining: { search: intent.query } });
+        if (dine && (isRestaurantSearch(intent.query) || isRestaurantSearch(message))) add({ from: 'nest', text: '', dining: { search: message } }); // the user's words keep "in the West Village"
       }
     } catch (error) { add({ from: 'nest', text: `The model failed: ${text(error)}`, error: true }); }
     finally { setThinking(false); }
