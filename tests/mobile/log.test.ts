@@ -59,6 +59,16 @@ describe('parseLog: a record, never a control', () => {
     expect(odd.pay).toEqual({ state: 'bought', transaction: '0x2', confirmed: true });
   });
 
+  it('keeps that the Circle Agent Wallet paid a buy or a lookup, and drops any other wallet value', () => {
+    const [circle, odd] = parseLog(JSON.stringify([
+      decision(1, { lookup: { state: 'done', fee: '0.01', wallet: 'circle' }, pay: { state: 'bought', transaction: '0x1', confirmed: true, wallet: 'circle' } }),
+      decision(2, { lookup: { state: 'done', fee: '0.01', wallet: 'mine' }, pay: { state: 'bought', transaction: '0x2', confirmed: true, wallet: 'mine' } } as never)])).entries as any[];
+    expect(circle.pay.wallet).toBe('circle');
+    expect(circle.lookup.wallet).toBe('circle');
+    expect(odd.pay).toEqual({ state: 'bought', transaction: '0x2', confirmed: true });
+    expect(odd.lookup).toEqual({ state: 'done', fee: '0.01' });
+  });
+
   it('drops malformed entries, keeps the good ones and says how many were dropped', () => {
     const { entries, problem } = parseLog(JSON.stringify([decision(1), { at: 'x' }, { ...decision(2), seconds: 'fast' }, null]));
     expect(entries.map(e => e.at)).toEqual([1]);

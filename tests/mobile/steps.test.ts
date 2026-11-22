@@ -149,6 +149,13 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
     expect(t({ company: 'Starbucks', pay: { ...bought, userOperation: '0xop' } })[1]!.detail).toBe('signed on this phone · gas paid by the paymaster');
   });
 
+  it('names the Circle Agent Wallet when it paid the lookup or the buy, with Circle sponsoring the gas', () => {
+    const steps = t({ lookup: { state: 'done', operator: 'Delivery Hero', listedParent: null, fee: '0.01', transaction: LOOKUP_TX, wallet: 'circle' },
+      category: { name: 'Food delivery', leader: 'Uber', score: 0.823 }, pay: { ...bought, wallet: 'circle' } });
+    expect(steps.find(step => step.key === 'lookup')!.detail).toBe('x402 · Circle facilitator · Circle Agent Wallet · demo data');
+    expect(steps.find(step => step.key === 'buy')!.detail).toBe('Circle Agent Wallet, approved on this phone · gas sponsored by Circle');
+  });
+
   it('a brand-table placement says why it bought and where it was matched, with no model quote', () => {
     const [decide] = t({ company: 'Uber', explanation: 'Names Careem', placement: 'picked', seconds: 0.02, pay: bought });
     expect(decide).toEqual({ key: 'decide', state: 'done', title: 'Uber', detail: 'Names Careem · S&P 500 brand table on this phone · 0.02 s' });

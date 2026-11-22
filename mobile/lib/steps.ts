@@ -119,7 +119,7 @@ export function timeline(entry: Decided): TimelineStep[] {
 
   if (at.lookup !== 'skipped' || lookup?.error !== undefined) {
     // a paid lookup was settled on Arc by Circle's facilitator; entries before the source was recorded were all demo data
-    const source = `x402 · ${lookup?.state === 'done' && lookup.error === undefined ? 'Circle facilitator · ' : ''}${lookup?.source ?? 'demo data'}`;
+    const source = `x402 · ${lookup?.state === 'done' && lookup.error === undefined ? 'Circle facilitator · ' : ''}${lookup?.wallet === 'circle' ? 'Circle Agent Wallet · ' : ''}${lookup?.source ?? 'demo data'}`;
     out.push(lookup?.error !== undefined ? { key: 'lookup', state: at.lookup, title: lookup.error, detail: source }
       : lookup?.state === 'done' ? { key: 'lookup', state: 'done', title: `Paid the lookup · ${lookup.fee ?? '0.01'} USDC`, detail: source, ...tx(lookup.transaction) }
       : { key: 'lookup', state: 'active', title: 'Paying the lookup · 0.01 USDC', detail: source });
@@ -138,7 +138,8 @@ export function timeline(entry: Decided): TimelineStep[] {
     : { key: 'buy', state: 'failed', title: company ? `Buying ${company} failed` : 'The buy failed', detail: pay.error });
   else if (pay?.state === 'bought') out.push(pay.confirmed === false
     ? { key: 'buy', state: 'failed', title: buyFailed(pay), detail: `${company ?? entry.merchant} · reverted`, ...tx(pay.transaction) }
-    : { key: 'buy', state: 'done', title: `Bought ${of}`, detail: ['signed on this phone', gasNote(pay, 'gas paid by the paymaster')].filter(Boolean).join(' · '), ...tx(pay.transaction) });
+    : { key: 'buy', state: 'done', title: `Bought ${of}`, detail: (pay.wallet === 'circle' ? ['Circle Agent Wallet, approved on this phone', 'gas sponsored by Circle']
+      : ['signed on this phone', gasNote(pay, 'gas paid by the paymaster')]).filter(Boolean).join(' · '), ...tx(pay.transaction) });
   else if (pay) out.push({ key: 'buy', state: 'active', title: `Buying ${of}`, detail: WAITING[pay.state] });
   else if (at.buy === 'active') out.push({ key: 'buy', state: 'active', title: company ? `Buying ${company}` : 'Buying', detail: 'about to sign on this phone' });
   else if (at.buy === 'pending') out.push({ key: 'buy', state: 'pending', title: 'Buy', detail: '' });

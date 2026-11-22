@@ -5,9 +5,10 @@ import { money } from './holdings';
 import type { Placement } from './merchant';
 
 // `source` is where the lookup's answer came from ("demo data"); entries saved before it was recorded have none.
-export type Lookup = { state: 'paying' | 'done'; operator?: string | null; listedParent?: string | null; fee?: string; transaction?: string; error?: string; agent?: string; source?: string };
+// `wallet: 'circle'` marks a lookup or buy paid by the Circle Agent Wallet instead of this phone's own (display only).
+export type Lookup = { state: 'paying' | 'done'; operator?: string | null; listedParent?: string | null; fee?: string; transaction?: string; error?: string; agent?: string; source?: string; wallet?: 'circle' };
 // `userOperation` marks a buy sent on Sepolia before Nest moved to Arc; `gas` is what an Arc buy paid for gas, in USDC wei (18 decimals) as digits.
-export type Pay = { state: 'signing' | 'sending' | 'mining' | 'bought'; value?: string; transaction?: string; userOperation?: string; confirmed?: boolean; gas?: string; error?: string };
+export type Pay = { state: 'signing' | 'sending' | 'mining' | 'bought'; value?: string; transaction?: string; userOperation?: string; confirmed?: boolean; gas?: string; error?: string; wallet?: 'circle' };
 // `model` is the label of the model that decided; entries saved before the model choice carry `tuned` instead.
 // A demo shop order, or a Bitrefill item bought from the mirror (`seller: 'bitrefill'`). `amount` is micro-units of the paid token as digits:
 // USDC on Arc, or USD₮0 for an order whose `network` is Sepolia (before the move to Arc).
@@ -46,7 +47,7 @@ function cleanLookup(l: any): Lookup | null {
   // The ERC-8004 agent id is display only, so a bad one drops the field, not the record.
   return { ...pick(l, ['state', 'operator', 'listedParent', 'fee', 'transaction']), ...(typeof l.agent === 'string' && l.agent !== '' ? { agent: l.agent } : {}),
     ...(typeof l.source === 'string' && l.source !== '' ? { source: l.source } : {}), // display only, like the agent
-    ...(error !== undefined ? { error } : {}) } as Lookup;
+    ...(l.wallet === 'circle' ? { wallet: 'circle' } : {}), ...(error !== undefined ? { error } : {}) } as Lookup;
 }
 
 // Copies exactly the six string fields (amount as digits), or null.
@@ -115,7 +116,7 @@ function cleanPay(p: any): Pay | null {
     ...(p.transaction !== undefined ? { transaction: p.transaction } : {}),
     ...(p.userOperation !== undefined ? { userOperation: p.userOperation } : {}),
     ...(p.confirmed !== undefined ? { confirmed: p.confirmed } : {}), ...(typeof p.gas === 'string' && /^\d+$/.test(p.gas) ? { gas: p.gas } : {}), // display only
-    ...(interrupted !== undefined ? { error: interrupted } : {}) };
+    ...(p.wallet === 'circle' ? { wallet: 'circle' as const } : {}), ...(interrupted !== undefined ? { error: interrupted } : {}) };
 }
 
 // A missing file is an empty log. A corrupt one is also empty, but says so in `problem`.
