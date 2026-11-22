@@ -27,7 +27,7 @@ import { brandIndex, explain, placeMerchant, type BrandIndex, type BrandTable } 
 import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget';
 import { parseLog, receivedEntry, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
 import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, walletSigner, type Requirement } from './lib/x402';
-import { circleSigner } from './lib/circle';
+import { circleCall, circleSigner } from './lib/circle';
 import { CircleWalletCard, useCircleWallet } from './screens/CircleWallet';
 import { paidDiscovery } from './lib/agentres';
 import { orderUrl, type ShopQuote } from './lib/shop';
@@ -204,7 +204,7 @@ export default function App() {
   };
   // The agent's budget for orders and lookups, read when each one is counted, so a change in Settings applies to the next.
   const agentBudgetNow = () => ({ store: agentStore, cap: agentBudget(strategiesNow.current) });
-  const circle = useCircleWallet(); // the Circle Agent Wallet (testnet), when logged in from Settings
+  const circle = useCircleWallet(); // the Circle Agent Wallet (testnet), when logged in from Setup or Settings
   const setLimit = (key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null) => {
     const { [key]: _old, ...rest } = strategiesNow.current;
     const next = micro === null ? rest : { ...rest, [key]: micro };
@@ -257,6 +257,13 @@ export default function App() {
   const [logNote, setLogNote] = useState<string | null>(settings.problem ?? null);
   const kept = useRef(new Map<number, Entry>());
   const wallet = useWallet(onboarded);
+  // The wallet that pays on Arc: the Circle Agent Wallet when chosen (Setup or Settings), else this phone's own. Queued taps and
+  // orders run after the render that started them, so they read the choice through `circlePays()`, set before any render.
+  const circlePaying = circle.wallet?.pays ? circle.wallet.session : null;
+  const payingAddress = circlePaying?.address ?? wallet.address;
+  const circlePays = () => (circle.now.current?.pays ? circle.now.current.session : null);
+  // Never this phone's wallet instead: with Circle chosen, an expired session refuses the payment, so the payer is always the one chosen.
+  const CIRCLE_EXPIRED = 'the Circle Agent Wallet session expired, log in again in Settings';
   const active = useForeground();
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const [chatKey, setChatKey] = useState(0); // a new key remounts the chat, so a cleared history leaves the screen at once
@@ -334,7 +341,9 @@ export default function App() {
     setPay(id, { state: 'signing', value });
     let spent: ReturnType<typeof spend> | undefined;
     try {
-      const buyer = wallet.address;
+      const circleSession = circlePays();
+      if (circleSession && Date.now() >= circleSession.expiresAt) throw new Error(`Nothing bought: ${CIRCLE_EXPIRED}`);
+      const buyer = circleSession?.address ?? wallet.address;
       if (!buyer) throw new Error('The wallet is not open yet');
       const nowSeconds = Math.floor(Date.now() / 1000);
       // The company id on the configured seller: the index seller's position in brands.json's companies, or the stock seller's (see scripts/stocks.mjs).
@@ -348,10 +357,18 @@ export default function App() {
       const short = shortfall(balance, amount, BigInt(fees.maxFeePerGas) * BUY_GAS_LIMIT); // fees are strings for the worklet
       if (short) throw new Error(short);
       spent = spend(budget, amount);
-      const signature = await wallet.extension().signTypedData({ domain: typed.domain, types: typed.types, message: typed.message });
+      const signature = circleSession
+        ? await circleSigner(circleSession).signTypedData({ domain: typed.domain, types: typed.types, primaryType: typed.primaryType, message: typed.message })
+        : await wallet.extension().signTypedData({ domain: typed.domain, types: typed.types, message: typed.message });
       if (typeof signature !== 'string') throw new Error('The wallet returned no signature');
       setPay(id, { state: 'sending', value });
       spent.submit();
+      // Circle's bundler sends the buy, sponsors its gas and says when it is final; this phone's wallet sends it itself and Arc's receipt says how it went.
+      if (circleSession) {
+        const { transaction } = await circleCall(circleSession, buyCall(config.chain, order, signature as `0x${string}`));
+        setPay(id, { state: 'bought', value, transaction, confirmed: true, wallet: 'circle' });
+        return;
+      }
       const sent = await wallet.extension().sendTransaction({ ...buyCall(config.chain, order, signature as `0x${string}`), ...fees });
       if (typeof sent?.hash !== 'string') throw new Error('The wallet returned no transaction hash');
       const transaction = sent.hash;
@@ -459,14 +476,13 @@ export default function App() {
         let found: Awaited<ReturnType<typeof paidLookup>> | undefined;
         // No URL fallback: an agent the registry cannot resolve is never paid.
         const agent = await resolveAgent(resolveClient, { registry: config.lookup.registry as Address, agentId: BigInt(config.lookup.agentId) }).catch(error => { console.warn('ERC-8004 resolve failed:', error); return null; });
-        const circlePays = circle.now.current?.payLookups ? circle.now.current.session : null;
+        const circleSession = circlePays();
         if (!agent) setLookup(id, { state: 'paying', error: `Lookup unavailable: could not resolve agent #${config.lookup.agentId}` });
-        // Never this phone's wallet instead: with Circle chosen, an expired session refuses the lookup, so the payer is always the one chosen.
-        else if (circlePays && Date.now() >= circlePays.expiresAt) setLookup(id, { state: 'paying', error: 'Lookup unavailable: the Circle Agent Wallet session expired, log in again in Settings' });
+        else if (circleSession && Date.now() >= circleSession.expiresAt) setLookup(id, { state: 'paying', error: `Lookup unavailable: ${CIRCLE_EXPIRED}` });
         else {
           try {
             found = await paidLookup({ url: arcEndpoint(agent.endpoint), merchant: name, budget, agentBudget: agentBudgetNow(),
-              signer: circlePays ? circleSigner(circlePays) : walletSigner(wallet.address, data => wallet.extension().signTypedData(data)),
+              signer: circleSession ? circleSigner(circleSession) : walletSigner(wallet.address, data => wallet.extension().signTypedData(data)),
               expected: { ...X402, maxAmount: MAX_FEE, payTo: agent.wallet } });
           } catch (error) {
             setLookup(id, { state: 'paying', error: error instanceof LookupFailed ? error.message : `Lookup unavailable: ${String(error)}` });
@@ -478,7 +494,7 @@ export default function App() {
           // The parser only passes a ticker with a listed parent; the seller's name is kept, so holdings and logos match the buy.
           const parent = result.listedParent && result.ticker ? onSeller({ ticker: result.ticker, name: result.listedParent }, config) : null;
           setLookup(id, { state: 'done', operator: result.operator, listedParent: parent && 'name' in parent ? parent.name : result.listedParent, fee: formatMicro(fee),
-            ...(transaction ? { transaction } : {}), agent: config.lookup.agentId, source: result.source });
+            ...(transaction ? { transaction } : {}), agent: config.lookup.agentId, source: result.source, ...(circleSession ? { wallet: 'circle' as const } : {}) });
           if (parent) {
             if ('error' in parent) setPay(id, { state: 'signing', error: parent.error });
             else await buy(parent.name);
@@ -579,22 +595,22 @@ export default function App() {
   // The last balance read in this run, per wallet: a rise since then is logged as USDC received (test funds from the faucet).
   const lastBalance = useRef<{ address: string; value: bigint } | null>(null);
   const readBalance = useCallback(async () => {
-    if (!wallet.address) return;
+    if (!payingAddress) return;
     const read = ++balanceRead.current;
     try {
-      // USDC's ERC-20 interface on Arc (6 decimals), the same balance that pays gas.
-      const value = await retryBusy(() => arcClient.readContract({ address: config.chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [wallet.address as `0x${string}`] }));
+      // USDC's ERC-20 interface on Arc (6 decimals), the same balance that pays gas; the paying wallet's, Circle's or this phone's.
+      const value = await retryBusy(() => arcClient.readContract({ address: config.chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [payingAddress as `0x${string}`] }));
       if (read !== balanceRead.current) return;
       setBalance({ value, at: Date.now() });
-      const previous = lastBalance.current?.address === wallet.address ? lastBalance.current.value : undefined;
-      lastBalance.current = { address: wallet.address, value };
+      const previous = lastBalance.current?.address === payingAddress ? lastBalance.current.value : undefined;
+      lastBalance.current = { address: payingAddress, value };
       const received = receivedEntry(previous, value, Date.now());
       if (received) { const id = nextId.current++; setResults(list => [{ id, ...received }, ...list]); keep(id, received); }
     } catch (error) {
       const message = (error as { shortMessage?: string }).shortMessage ?? (error instanceof Error ? error.message : String(error));
       if (read === balanceRead.current) setBalance(last => ({ error: message, last: last && 'value' in last ? last : last?.last }));
     }
-  }, [wallet.address]);
+  }, [payingAddress]);
   // Also on every return to the foreground, so test funds from the faucet show (and are logged) as soon as Nest is back.
   useEffect(() => { if (!busy && active) void readBalance(); }, [busy, active, readBalance]);
 
@@ -664,10 +680,10 @@ export default function App() {
 
   // One-tap test funds: morty's /arc/faucet, found beside the lookup, sends 5 USDC on Arc; then the balance is read again.
   const addTestFunds = async () => {
-    if (!wallet.address) throw new Error('The wallet is not open yet');
+    if (!payingAddress) throw new Error('The wallet is not open yet');
     const agent = await resolveAgent(resolveClient, { registry: config.lookup.registry as Address, agentId: BigInt(config.lookup.agentId) })
       .catch(error => { console.warn('ERC-8004 resolve failed:', error); throw new Error(`Test funds unavailable: could not find ${LOOKUP_HOST}`); });
-    const funds = await requestTestFunds(faucetUrl(agent.endpoint), wallet.address);
+    const funds = await requestTestFunds(faucetUrl(agent.endpoint), payingAddress);
     void readBalance();
     return funds;
   };
@@ -843,10 +859,10 @@ export default function App() {
       {onboarded && ready && wallet.address && active && <IntentTaps onTaps={decideTaps} />}
       {!onboarded ? <Setup step={step} setStep={setStep} models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
         download={{ fraction: progress, loaded: ready, error: loadError, start: () => setLoadRequest(n => n + 1), retry: () => setLoadRequest(n => n + 1) }}
-        wallet={{ address: wallet.address ?? undefined, existed: wallet.existed, creating: wallet.creating, loading: wallet.loading, error: wallet.error, create: wallet.create }}
+        wallet={{ address: wallet.address ?? undefined, existed: wallet.existed, creating: wallet.creating, loading: wallet.loading, error: wallet.error, create: wallet.create }} circle={circle}
         strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} openShortcuts={() => Linking.openURL('shortcuts://')} trySample={trySample} finish={finish} addTestFunds={addTestFunds} /> : <>
       <Pages onDragStart={() => { setSwiping(true); setTimeout(() => setSwiping(false), 1500); }} onPage={page => { setSwiping(false); if (page !== 1) Keyboard.dismiss(); if (page === 0) void readBalance(); moveTour({ page }); }}
-        left={<Page title="Portfolio"><Portfolio entries={results} balance={balance} address={wallet.address} walletError={wallet.error} spent={spent} addTestFunds={addTestFunds} /></Page>}
+        left={<Page title="Portfolio"><Portfolio entries={results} balance={balance} address={payingAddress} walletError={wallet.error} spent={spent} addTestFunds={addTestFunds} circle={!!circlePaying} /></Page>}
         right={<Page title="Activity"><Activity items={results} logNote={logNote} onOpen={setOpenEntry} /></Page>}
         middle={<Chat key={chatKey} model={loadError ? { state: 'error', message: loadError } : ready ? { state: 'ready' } : { state: 'loading' }} loadHistory={loadChat} saveHistory={keepChat} ask={ask} voice={voice} hear={hear} shop={shop} order={order}
           bitrefill={bitrefill} mirror={mirror} orderMirror={orderMirror} dine={dine} notePayment={notePayment} readReceipt={readReceipt} // receipt OCR
@@ -859,7 +875,7 @@ export default function App() {
       {sheet === 'settings' && <Sheet title="Settings" onClose={closeSheet}>
         <Agent models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
           status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts}
-          onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={wallet.address} addTestFunds={addTestFunds}
+          onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={payingAddress} addTestFunds={addTestFunds}
           agentLeft={agentLeftToday} circleWallet={<CircleWalletCard {...circle} />} />
       </Sheet>}
       </>}

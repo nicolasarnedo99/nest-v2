@@ -1,12 +1,13 @@
 // First launch, and "Replay setup": Welcome, then seven steps you swipe through: download the chat model, receipts, open the wallet,
 // how much it invests, what it buys, connect the card, and what the agent may spend. A step only opens once the one before is done.
-import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions, Pressable } from 'react-native';
 import { Button, Card, LimitRow, LockableScroll, Mark, Panel, Pill, ProgressBar, Slider } from '../ui/kit';
 import { color, radius, type } from '../ui/theme';
 import type { MODELS, ModelId, PickId, ReaderId, Strategies } from '../lib/settings';
 import type { TestFunds } from '../lib/faucet';
-import { AddFunds, ReaderPicker, StrategyPicker } from './Agent';
+import { AddFunds, ReaderPicker, StrategyPicker, WalletPicker } from './Agent';
+import { CircleLogin, type useCircleWallet } from './CircleWallet';
 import { MINIMUM_BUY } from '../../server/money';
 import { short } from './Agent';
 
@@ -14,7 +15,8 @@ const WELCOME = [['Your AI', 'A local AI model running on this phone'], ['Your w
   ['Your data', 'Private to you: model, key and activity stay here']] as const;
 const STEPS = 7;
 
-export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, wallet, strategies, setShare, setLimit, setPick, setReceipts, openShortcuts, trySample, finish, addTestFunds }: {
+export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, wallet, circle, strategies, setShare, setLimit, setPick, setReceipts, openShortcuts, trySample, finish, addTestFunds }: {
+  circle: ReturnType<typeof useCircleWallet>; // the Circle Agent Wallet, the wallet step's other choice
   step: number; setStep(step: number): void; models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean;
   download: { fraction: number | null; loaded: boolean; error: string | null; start(): void; retry(): void };
   wallet: { address?: string; existed: boolean; creating: boolean; loading: boolean; error: string | null; create(): void };
@@ -22,8 +24,12 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
 }) {
   const { width } = useWindowDimensions();
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Choosing a wallet sets which one pays; this phone's own is still opened once setup ends, so nothing that waits for it changes.
+  const [walletKind, setWalletKind] = useState<'phone' | 'circle'>(circle.wallet?.pays ? 'circle' : 'phone');
+  const chooseWallet = (kind: 'phone' | 'circle') => { setWalletKind(kind); if (circle.wallet) void circle.keep({ ...circle.wallet, pays: kind === 'circle' }); };
+  const walletReady = walletKind === 'circle' ? !!circle.wallet : !!wallet.address;
   // How far the swipe may go: the model must be downloaded before the wallet, and the wallet open before the rest.
-  const reachable = !download.loaded ? 1 : !wallet.address ? 3 : STEPS;
+  const reachable = !download.loaded ? 1 : !walletReady ? 3 : STEPS;
   const receiptsOn = strategies.receipts !== 'off';
   // The pager's position has one writer after mount: scrollTo. contentOffset is only where it opens. Updating contentOffset with the
   // step as well moved it a second time (21 Nov recording: Continue on step 1 ended on step 3, the wallet).
@@ -86,8 +92,24 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
     </Page>,
 
     <Page key="wallet">
-      <Heading title="Create your wallet">The key is generated on this phone and kept in its Keychain. It holds test USDC on Arc testnet, which also pays its gas, and the stock tokens it buys.</Heading>
-      {wallet.address && (
+      {walletKind === 'circle'
+        ? <Heading title="Connect your Circle Agent Wallet">Circle keeps the key in two shares, with MPC; this phone logs in, keeps the session in its Keychain and approves every payment. It holds test USDC on Arc testnet and the stock tokens it buys.</Heading>
+        : <Heading title="Create your wallet">The key is generated on this phone and kept in its Keychain. It holds test USDC on Arc testnet, which also pays its gas, and the stock tokens it buys.</Heading>}
+      <WalletPicker kind={walletKind} choose={chooseWallet} />
+      {walletKind === 'circle' && (circle.wallet ? <>
+        <Panel>
+          <View style={s.panelBody}>
+            <View style={s.line}>
+              <View style={s.done}><View style={s.tick}><Text style={s.tickText}>✓</Text></View><Text style={s.strong}>Connected to Circle</Text></View>
+              <Pill label="Arc testnet" tone="quiet" />
+            </View>
+            <Text style={s.address}>{short(circle.wallet.session.address)}</Text>
+            <Text style={s.mono}>{circle.wallet.session.address}</Text>
+          </View>
+        </Panel>
+        <AddFunds address={circle.wallet.session.address} add={addTestFunds} />
+      </> : <CircleLogin keep={circle.keep} pays />)}
+      {walletKind === 'phone' && wallet.address && (
         <Panel>
           <View style={s.panelBody}>
             <View style={s.line}>
@@ -100,10 +122,11 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
           </View>
         </Panel>
       )}
-      {wallet.address && <AddFunds address={wallet.address} add={addTestFunds} />}{/* funded right where it is created */}
-      {wallet.error && <Text style={s.error}>Wallet error: {wallet.error}</Text>}
+      {walletKind === 'phone' && wallet.address && <AddFunds address={wallet.address} add={addTestFunds} />}{/* funded right where it is created */}
+      {walletKind === 'phone' && wallet.error && <Text style={s.error}>Wallet error: {wallet.error}</Text>}
       <View style={s.grow} />
-      {wallet.address ? <Button title="Continue" onPress={() => go(4)} />
+      {walletKind === 'circle' ? <Button title="Continue" disabled={!circle.wallet} onPress={() => go(4)} />
+        : wallet.address ? <Button title="Continue" onPress={() => go(4)} />
         : wallet.loading ? <Button title="Opening…" disabled onPress={wallet.create} />
         : wallet.error ? <Button title="Try again" onPress={wallet.create} />
         : <Button title={wallet.creating ? 'Creating…' : 'Create wallet'} disabled={wallet.creating} onPress={wallet.create} />}

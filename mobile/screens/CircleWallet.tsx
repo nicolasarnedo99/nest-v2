@@ -1,6 +1,6 @@
-// The Circle Agent Wallet box in Settings (testnet): log in with the emailed code, see the wallet's address and USDC, and choose whether
-// merchant lookups pay from it instead of this phone's own wallet. The session is kept only in the Keychain; the email and the code
-// are never stored, logged or shown.
+// The Circle Agent Wallet box in Settings (testnet): log in with the emailed code, see the wallet's address and USDC, and choose whether it
+// pays on Arc (lookups, stock buys, test funds) instead of this phone's own wallet. The session is kept only in the Keychain; the email
+// and the code are never stored, logged or shown.
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Keychain from 'react-native-keychain';
@@ -9,7 +9,7 @@ import { color, radius, type } from '../ui/theme';
 import { finishLogin, loginKeys, startLogin, usdcBalance, type CircleSession, type LoginKeys, type PendingLogin } from '../lib/circle';
 import { short } from './Agent';
 
-export type CircleWallet = { session: CircleSession; payLookups: boolean };
+export type CircleWallet = { session: CircleSession; pays: boolean };
 const SERVICE = 'nest.circle-agent-wallet';
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -20,7 +20,12 @@ export function useCircleWallet() {
   const now = useRef<CircleWallet | null>(null);
   useEffect(() => {
     Keychain.getGenericPassword({ service: SERVICE })
-      .then(found => { const value = found ? (JSON.parse(found.password) as CircleWallet) : null; now.current = value; setWallet(value); })
+      .then(found => {
+        // A wallet saved before the switch covered buys kept it as `payLookups`.
+        const saved = found ? (JSON.parse(found.password) as CircleWallet & { payLookups?: boolean }) : null;
+        const value = saved ? { session: saved.session, pays: saved.pays ?? saved.payLookups ?? false } : null;
+        now.current = value; setWallet(value);
+      })
       .catch(error => { setProblem(`Could not read the Circle session: ${message(error)}`); setWallet(null); });
   }, []);
   const keep = async (value: CircleWallet | null) => {
@@ -36,14 +41,15 @@ export function CircleWalletCard({ wallet, problem, keep }: ReturnType<typeof us
     <Card>
       <View style={s.row}>
         <Text style={s.label}>Circle Agent Wallet · Arc testnet</Text>
-        {wallet === undefined ? <Text style={s.small}>Reading…</Text> : wallet ? <LoggedIn wallet={wallet} keep={keep} /> : <Login keep={keep} />}
+        {wallet === undefined ? <Text style={s.small}>Reading…</Text> : wallet ? <LoggedIn wallet={wallet} keep={keep} /> : <CircleLogin keep={keep} pays={false} />}
         {problem && <Text style={s.small}>{problem}</Text>}
       </View>
     </Card>
   );
 }
 
-function Login({ keep }: { keep(value: CircleWallet): Promise<void> }) {
+// `pays`: whether the wallet pays as soon as it is logged in (Setup's choice) or waits for the switch (Settings).
+export function CircleLogin({ keep, pays }: { keep(value: CircleWallet): Promise<void>; pays: boolean }) {
   const keys = useRef<Promise<LoginKeys> | null>(null);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -64,7 +70,7 @@ function Login({ keep }: { keep(value: CircleWallet): Promise<void> }) {
   };
   const confirm = () => {
     setBusy('Logging in…'); setError(null);
-    finishLogin(pending!, code).then(session => keep({ session, payLookups: false }))
+    finishLogin(pending!, code).then(session => keep({ session, pays }))
       .catch(failed => { setBusy(null); setCode(''); setError(message(failed)); });
   };
   return <>
@@ -81,7 +87,7 @@ function Login({ keep }: { keep(value: CircleWallet): Promise<void> }) {
 }
 
 function LoggedIn({ wallet, keep }: { wallet: CircleWallet; keep(value: CircleWallet | null): Promise<void> }) {
-  const { session, payLookups } = wallet;
+  const { session, pays } = wallet;
   const expired = Date.now() >= session.expiresAt;
   const [balance, setBalance] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -94,10 +100,10 @@ function LoggedIn({ wallet, keep }: { wallet: CircleWallet; keep(value: CircleWa
     </View>
     <Text style={s.small}>{expired ? 'The session expired: log out, then log in again.' : balance === null ? 'Reading the balance from Circle…' : `${balance} USDC, as Circle reports it`}</Text>
     <View style={s.line}>
-      <Text style={s.value}>Pay merchant lookups with it</Text>
-      <Toggle value={payLookups} onChange={next => save({ ...wallet, payLookups: next })} label="Pay merchant lookups with the Circle Agent Wallet" />
+      <Text style={s.value}>Pay with it on Arc</Text>
+      <Toggle value={pays} onChange={next => save({ ...wallet, pays: next })} label="Pay with the Circle Agent Wallet on Arc" />
     </View>
-    <Text style={s.small}>Circle signs each lookup payment after Nest's own checks and daily budget. Session until {new Date(session.expiresAt).toLocaleDateString()}.</Text>
+    <Text style={s.small}>Lookups, stock buys and test funds use it instead of this phone's wallet. Circle signs each payment after Nest's own checks and limits; the keys stay split between Circle and this session. Session until {new Date(session.expiresAt).toLocaleDateString()}.</Text>
     <Button kind="secondary" title="Log out" onPress={() => save(null)} />
     {error && <Text style={s.error}>{error}</Text>}
   </>;

@@ -92,6 +92,22 @@ export function ReaderPicker({ receipts = 'own', setReceipts, withOff = true }: 
     </View>
   );
 }
+// Which wallet pays on Arc, chosen in Setup's wallet step: this phone's own, or the Circle Agent Wallet.
+const WALLETS = [{ id: 'phone', name: "This phone's wallet", detail: 'A key made and kept on this phone' },
+  { id: 'circle', name: 'Circle Agent Wallet', detail: 'Log in with your email: Circle signs, this phone approves each payment' }] as const;
+export function WalletPicker({ kind, choose }: { kind: 'phone' | 'circle'; choose(kind: 'phone' | 'circle'): void }) {
+  return (
+    <View style={s.picker}>
+      {WALLETS.map((w, i) => (
+        <Pressable key={w.id} accessibilityRole="radio" accessibilityState={{ selected: w.id === kind }} onPress={() => choose(w.id)}
+          style={[s.pickerRow, i > 0 && s.pickerOption]}>
+          <View style={s.pickerName}><Text style={s.value}>{w.name}</Text><Text style={s.small}>{w.detail}</Text></View>
+          {w.id === kind && <Text style={s.chevron}>✓</Text>}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
 // What a purchase invests in, one tap to choose. Only the leader is built; the others are saved when chosen and buy like it (demo).
 export function StrategyPicker({ pick = 'leader', setPick }: { pick?: PickId; setPick(pick: PickId): void }) {
   return (

@@ -20,8 +20,9 @@ const C = 2 * Math.PI * R;
 const GAP = 3; // points of white between slices, so neighbours never run together
 const MID = SIZE / 2;
 
-export function Portfolio({ entries, balance, address, walletError, spent, addTestFunds }: {
+export function Portfolio({ entries, balance, address, walletError, spent, addTestFunds, circle }: {
   entries: Entry[]; balance: Balance; address?: string | null; walletError: string | null; spent: bigint | null; addTestFunds(): Promise<TestFunds>;
+  circle?: boolean; // the Circle Agent Wallet pays, so `address` is its own
 }) {
   const { total, slices } = portfolio(entries);
   const arcs = donutArcs(slices.map(slice => slice.share), C, GAP);
@@ -70,7 +71,7 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
             : <>
                 <View style={s.text}>
                   <Text style={s.address}>{address ? short(address) : 'Opening the wallet…'}</Text>
-                  <Text style={s.muted}>Key in this phone's Keychain</Text>
+                  <Text style={s.muted}>{circle ? 'Circle Agent Wallet · key shares with Circle, session in this Keychain' : "Key in this phone's Keychain"}</Text>
                 </View>
                 {address && <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void Share.share({ message: address })}>
                   <Text style={s.copy}>Copy address</Text>
