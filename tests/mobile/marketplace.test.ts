@@ -3,6 +3,7 @@ import { marketplaceProviders, parseProvider, searchMarketplace, type Provider }
 
 const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 const SOL_USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const ARC_USDC = '0x3600000000000000000000000000000000000000';
 const accept = (network: string, asset: string, amount: string) => ({ scheme: 'exact', network, asset, payTo: '0xpay', amount, extra: {} });
 const item = (provider: Record<string, unknown>, description: string, accepts: unknown[], resource = 'https://api.example/x') =>
   ({ resource, type: 'http', accepts, metadata: { provider, description, path: '/x', method: 'GET' } });
@@ -14,7 +15,11 @@ const body = { x402Version: 2, pagination: { limit: 50, offset: 0, total: 6 }, i
   // noise: the API's fuzzy match returns company profiles for anything
   item({ name: 'CompanyFacts', website: 'https://facts.example', description: 'Company profiles and filings', tags: ['business'] }, 'Profile by domain.', [accept('eip155:8453', BASE_USDC, '1000')]),
   // a match whose only asset is not USDC: shown without a price; its website is not http(s), so it does not open
-  item({ name: 'FlyCheap', website: 'javascript:alert(1)', tags: ['travel'] }, 'Cheap flight fares.', [accept('eip155:137', '0xdeadbeef', '7')]),
+  item({ name: 'FlyCheap', website: 'javascript:alert(1)', tags: ['travel', 'flights'] }, 'Cheap fares.', [accept('eip155:137', '0xdeadbeef', '7')]),
+  // noise: only one endpoint's own description names the word; the provider is about something else
+  item({ name: 'ChainForensics', website: 'https://forensics.example', description: 'Token and wallet analysis', tags: ['onchain'] }, 'Trace flight of funds across chains.', [accept('eip155:8453', BASE_USDC, '1')]),
+  // Arc mainnet (eip155:5042) pays in USDC at Arc's native USDC address
+  item({ name: 'BrandData', website: 'https://brand.example', description: 'Brand data for any company', tags: ['brand'] }, 'Retrieve a brand by name.', [accept('eip155:5042', ARC_USDC, '30000')]),
   // wrong types: dropped, not shown
   item({ name: 'BadTags', website: 'https://bad.example', description: 'flight data', tags: 'flights' }, 'flight', [accept('eip155:8453', BASE_USDC, '1')]),
   { resource: 42, type: 'http', accepts: [], metadata: { provider: { name: 'BadResource', description: 'flight' }, description: 'flight' } },
@@ -24,7 +29,13 @@ describe('Circle Agent Marketplace: show-only discovery, parsed strictly', () =>
   it('keeps only real matches, grouped by provider, with the lowest USDC price and friendly networks', () => {
     expect(marketplaceProviders(body, 'flight')).toEqual([
       { name: 'StableTravel', line: 'Flight tracking, airport info, and schedules by FlightAware', website: 'https://stabletravel.dev', price: '5000', networks: ['Base', 'Solana', 'eip155:999'] },
-      { name: 'FlyCheap', line: 'Cheap flight fares.', website: null, price: null, networks: ['Polygon'] },
+      { name: 'FlyCheap', line: 'Cheap fares.', website: null, price: null, networks: ['Polygon'] },
+    ]); // ChainForensics names "flight" only in one endpoint's description, so it is left out
+  });
+
+  it('names Arc mainnet and reads its USDC price', () => {
+    expect(marketplaceProviders(body, 'brand')).toEqual([
+      { name: 'BrandData', line: 'Brand data for any company', website: 'https://brand.example', price: '30000', networks: ['Arc'] },
     ]);
   });
 

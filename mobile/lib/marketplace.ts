@@ -8,10 +8,10 @@ const LINE = 80;
 // USDC per network, so a price is shown only for a token Nest knows is USDC (6 decimals). EVM addresses compare case-insensitively.
 const USDC: Record<string, string> = {
   'eip155:8453': '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', 'eip155:5042002': '0x3600000000000000000000000000000000000000',
-  'eip155:1': '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', 'eip155:137': '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',
+  'eip155:5042': '0x3600000000000000000000000000000000000000', 'eip155:1': '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', 'eip155:137': '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',
   'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
 };
-const LABEL: Record<string, string> = { 'eip155:8453': 'Base', 'eip155:5042002': 'Arc testnet', 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': 'Solana', 'eip155:137': 'Polygon', 'eip155:1': 'Ethereum' };
+const LABEL: Record<string, string> = { 'eip155:8453': 'Base', 'eip155:5042': 'Arc', 'eip155:5042002': 'Arc testnet', 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': 'Solana', 'eip155:137': 'Polygon', 'eip155:1': 'Ethereum' };
 const FILLER = new Set(['the', 'and', 'for', 'with', 'under', 'cheap', 'best', 'buy', 'find', 'need', 'want', 'new']);
 const HTTP = /^https?:\/\/[^\s/?#]+[^\s]*$/i; // regex, not URL: React Native's URL lacks `protocol`
 
@@ -37,7 +37,7 @@ function parseItem(raw: unknown): Item | null {
 
 const isUsdc = ({ network, asset }: Accept) => USDC[network] !== undefined && (network.startsWith('eip155:') ? asset.toLowerCase() : asset) === USDC[network];
 
-// The providers whose listings name a query word (a whole word or the start of one), first found first, at most 3.
+// The providers whose name, one-line description or tags name a query word (a whole word or the start of one), first found first, at most 3.
 export function marketplaceProviders(body: unknown, query: string): Provider[] {
   const b = obj(body);
   if (!b || b.x402Version !== 2 || !Array.isArray(b.items)) throw new Error("Circle's Discovery API returned an unreadable answer");
@@ -46,7 +46,8 @@ export function marketplaceProviders(body: unknown, query: string): Provider[] {
   const found = new Map<string, Provider>();
   for (const item of b.items.map(parseItem)) {
     if (!item) continue;
-    const said = words([item.name, item.providerLine ?? '', ...item.tags, item.description ?? ''].join(' '));
+    // what the provider says about itself, not one endpoint's description: those matched a word in passing ("gift card" → a forensics API)
+    const said = words([item.name, item.providerLine ?? '', ...item.tags].join(' '));
     if (!asked.some(q => said.some(w => w.startsWith(q)))) continue;
     const p = found.get(item.name) ?? { name: item.name, line: trim(item.providerLine || item.description || ''),
       website: item.website && HTTP.test(item.website) ? item.website : null, price: null, networks: [] };
