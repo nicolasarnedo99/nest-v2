@@ -198,7 +198,7 @@ export type OrderInput = {
   fetch?: typeof fetch; timeoutMs?: number; onRequirement?(requirement: Requirement): void; onSigned?(): void;
 };
 // An order's count: the max per purchase first, then today's agent budget, both before signing.
-export const countAgentOrder = (input: OrderInput) => (price: bigint) =>
+export const countAgentOrder = (input: Pick<OrderInput, 'maxOrder' | 'agentBudget' | 'now'>) => (price: bigint) =>
   withAgent(countOrder(price, input.maxOrder), price, input.agentBudget, (input.now ?? (() => new Date()))());
 export async function paidOrder(input: OrderInput): Promise<{ order: OrderAnswer; amount: bigint; transaction: string | null }> {
   const { result, amount, transaction } = await paidRequest({ ...input, url: new URL(input.url), count: countAgentOrder(input),
