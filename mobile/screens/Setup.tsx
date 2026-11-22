@@ -100,6 +100,7 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
           </View>
         </Panel>
       )}
+      {wallet.address && <AddFunds address={wallet.address} add={addTestFunds} />}{/* funded right where it is created */}
       {wallet.error && <Text style={s.error}>Wallet error: {wallet.error}</Text>}
       <View style={s.grow} />
       {wallet.address ? <Button title="Continue" onPress={() => go(4)} />
@@ -139,7 +140,6 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
       <Heading title="Your agent can shop too">Ask in Chat for a gift card, an eSIM or a top-up. The agent on this phone finds it, shows you the price, and pays only when you confirm.</Heading>
       <LimitRow label="Max per purchase" value={strategies.maxOrder} onChange={micro => setLimit('maxOrder', micro)} />
       <View style={s.cap}><Text style={s.capText}>An order above the limit is refused on this phone before anything is signed. The limit is optional.</Text></View>
-      {wallet.address && <AddFunds address={wallet.address} add={addTestFunds} />}
       <View style={s.grow} />
       <Button title="Try it with a sample purchase" onPress={trySample} />
       <Button kind="quiet" title="Finish" onPress={finish} />
