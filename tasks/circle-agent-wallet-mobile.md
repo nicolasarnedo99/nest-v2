@@ -26,6 +26,12 @@ The wallet ended at 19.97 USDC: the CLI test and the two phone lookups cost 0.01
 
 The first build froze when Settings opened. React Native 0.88 runs `setImmediate` as a microtask, and forge's async RSA key generation chains it, so the UI never got a turn until the key was done. The key is now made in 50 ms slices with a timer between them, and only once the email field is touched. Without the JIT (Node `--jitless`, a stand-in for the phone) it took about 22 s. Its time on the iPhone was not measured.
 
+## Stock buys from the agent wallet (23 Nov 2026)
+
+The index seller's `buy` pulls USDC with the `bytes`-signature `receiveWithAuthorization` and mints ERC-1155 shares to the buyer. The agent wallet answers `onERC1155Received` with the magic value and declares the receiver interface [measured: eth_call]. So a buy needs no contract change: Circle signs the authorization (`/user/sign/typedData`), and the `buy` call goes out as a Circle contract execution (`/user/transactions/contractExecution`, approved like a signature, then polled until confirmed; `circleCall` in `mobile/lib/circle.ts`).
+
+Checked from the Mac with the CLI before the phone, on the order the app's own `buildOrder` makes: [`0x7fe9f47c…5e6a`](https://explorer.testnet.arc.io/tx/0x7fe9f47c4fc0b5f1fb3166131a6a2b64cd85acf6fcf1860ba51260b5c09f5e6a). Circle's bundler sent it through the ERC-4337 EntryPoint v0.7. It moved 0.10 USDC from the agent wallet to the seller and minted 0.001 Walmart shares (id 484) to the agent wallet. The balance fell from 19.97 to exactly 19.87, so **Circle sponsored the gas** [measured]. Circle's signature for the smart account was 65 bytes.
+
 ## The answer to the crux
 
 **Circle's servers do not sign on the session alone, and the phone does not need any secret that only exists on the CLI's machine.** Every signature goes through a challenge, and the client approves it with a PIN hash. That PIN is not something the user types: the client derives it from a `userSecret` that Circle's server hands over at login, plus a `pinCodeUserShare` that comes with each challenge [code: `crypto.ts:387`, `sdk-client.ts:585`]. That is the "user's secret credential" in the Terms' description of 2-of-2 MPC, "Key Shares can only be invoked for signing with the user's secret credential" [docs: Agent Terms §4.1].

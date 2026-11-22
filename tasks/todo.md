@@ -14,6 +14,17 @@ Trace and decisions: tasks/circle-agent-wallet-mobile.md. Login is Auth V2 with 
 - [ ] Skipped: live Node check (the phone went first)
 - [ ] Open: the Battle.net lookup answered "not a listed company" although the table maps it to Microsoft; check the merchant name the entry shows
 
+Five demos on the Circle Agent Wallet (asked 23 Nov, 03:30): Circle on Base after a CLI test, a choice in Setup's wallet step, one long run.
+
+- [x] circleCall (contract execution through Circle) with tests; buys pay from the agent wallet when it pays
+- [x] CLI check of the buy path: agent wallet bought 0.10 of Walmart on the index seller, 0x7fe9f47c…5e6a, gas sponsored by Circle (balance down exactly 0.10)
+- [x] One switch "Pay with it on Arc": lookups, buys, test funds, balance, Portfolio; entries name the Circle Agent Wallet
+- [x] Setup's wallet step: this phone's wallet or the Circle Agent Wallet (login there, then Add test funds to it)
+- [x] 762 tests, typecheck clean, Release build installed on the iPhone
+- [ ] Nico: mainnet CLI login and about 0.10 USDC on Base to the agent wallet; then the CLI pays agentres once
+- [ ] If agentres accepts the agent wallet: Base session in the app, dine() pays from it
+- [ ] Nico on the phone: replay Setup with Circle, add funds, a card tap that buys (Carrefour), a receipt buy (Careem), Galadari
+
 ## Tether stack rebuild, 13 to 15 Nov (branch tether-stack)
 
 Plan: ~/.claude/plans/all-thrhe-set-high-cuddly-blossom.md. QVAC decides, WDK
