@@ -147,7 +147,8 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
           (error): Omit<Message, 'id'> => { console.warn('Circle discovery failed:', error); return { from: 'nest', text: "Circle's Agent Marketplace is unreachable right now", error: true }; });
         for (const message of await Promise.all([fromShop, fromBitrefill, fromMarketplace])) add(message);
         // A restaurant search: the one marketplace service Nest can pay, offered behind its own Pay tap.
-        if (dine && isRestaurantSearch(intent.query)) add({ from: 'nest', text: '', dining: { search: intent.query } });
+        // The user's own words count too: the model may keep only the place ("West Village") as the query.
+        if (dine && (isRestaurantSearch(intent.query) || isRestaurantSearch(message))) add({ from: 'nest', text: '', dining: { search: intent.query } });
       }
     } catch (error) { add({ from: 'nest', text: `The model failed: ${text(error)}`, error: true }); }
     finally { setThinking(false); }
