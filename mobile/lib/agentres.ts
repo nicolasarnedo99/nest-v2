@@ -19,16 +19,16 @@ const HTTP = /^https?:\/\/[^\s/?#]+[^\s]*$/i;
 
 export const isRestaurantSearch = (search: string) => words(search).some(w => FOOD.test(w));
 
-// "… in the West Village" names a place: it goes to the catalog's neighborhood filter, since as a full-text word it matched
-// nothing and the catalog came back from "A". What's left (say, "italian") is the full-text query; meal words narrow nothing.
+// "… in the West Village" names a place: it goes to the catalog's neighborhood filter alone. As full-text words, the place matched
+// nothing (the catalog came back from "A"), and so did the rest of a request ("reservation four people"), so a paid search found nothing.
+// shortcut: with a place, cuisine words are dropped too; add a cuisine list if searches need "italian in soho".
 const MEALS = new Set(['dinner', 'lunch', 'brunch', 'breakfast', 'eat', 'eating', 'food']);
 export function discoveryUrl(search: string): URL {
   const url = new URL(URL_BASE);
   const place = /\b(?:in|near|around)\s+(?:the\s+)?([\p{L}\s'-]+?)\s*[.!?]*$/iu.exec(search.trim())?.[1];
-  const head = place ? search.slice(0, search.toLowerCase().lastIndexOf(place.toLowerCase())) : search;
-  const query = words(head).filter(w => !FILLER.has(w) && !MEALS.has(w)).join(' ');
-  if (query) url.searchParams.set('query', query);
+  const query = words(search).filter(w => !FILLER.has(w) && !MEALS.has(w)).join(' ');
   if (place) url.searchParams.set('neighborhood', words(place).join(' '));
+  else if (query) url.searchParams.set('query', query);
   url.searchParams.set('fields', 'full');
   url.searchParams.set('limit', '10');
   return url;
