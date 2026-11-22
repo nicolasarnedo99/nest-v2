@@ -10,7 +10,7 @@ v2 runs on **Arc testnet**, Circle's chain, where USDC is the gas token. Ethereu
 - **Add test funds.** One tap sends 5 USDC from morty's supply; Circle's faucet is the fallback.
 - **A daily budget for the agent,** 50 USDC by default, refused before signing. x402 defines no budgets, and Circle's study framed agents around "a small budget and a clear definition of done".
 - **Funded Nest.** Circle's Funded Agent Index, run on Nest's merchant pipeline: with the paid lookup, 123 of 143 blind decisions right instead of 106, no wrong buys, 0.0065 USDC per decision (`docs/funded-nest.md`).
-- **Circle's Agent Marketplace in the chat.** After each search, the agent also asks Circle's Discovery API and shows matching paid services (say, flight data for "flight"), or says plainly that the marketplace has nothing for it yet. It never pays them: on Arc testnet the marketplace lists only infrastructure services.
+- **Circle's Agent Marketplace in the chat.** After each search, the agent also asks Circle's Discovery API and shows matching paid services, three at a time, or says plainly that the marketplace has nothing for it yet. On Arc testnet the marketplace lists only infrastructure services, so one listing is paid for real: **Agentic Reservations** (agentres.dev), a restaurant search with today's specials, 0.01 USDC per search in real USDC on Base over x402, behind its own Pay tap (22 Nov 2026). Its results still open each restaurant's own website, so the flow leaves the app (see Tier 2).
 - **Explorer links on the transfer.** Every link opens the transaction's token transfers on Arc's explorer: the USDC paid and, for a buy, the share minted.
 - **Dropped:** CCTP, since everything runs on Arc and there is no second chain to bridge to.
 
@@ -19,6 +19,11 @@ v2 runs on **Arc testnet**, Circle's chain, where USDC is the gas token. Ethereu
 6. **Privacy fixes:** keep the merchant table on the phone, batch buys once a day, then buy from fresh addresses and round amounts to fixed steps.
 7. **A fallback strategy when the merchant isn't listed:** category leader (today), fastest grower, or a sector ETF.
 8. **Return compared with a plain round-up,** shown honestly, including when it's negative.
+
+**Agent actions that stay inside the chat (22 Nov 2026):**
+- **Reserve without leaving Nest.** A paid restaurant result opens a sheet in the app, not the restaurant's website. Agentic Reservations can book on Resy (0.01 USDC per booking) once a Resy account is linked, and the bookings are real. For a test-network demo the sheet would show real availability and stop before booking, saying so, the way the Bitrefill mirror says "the card is not issued".
+- **Travel booking.** Flights through Duffel, which has a test mode with test airlines; Terminal-3's open-source `z-tenant-flight` books through Duffel without the agent ever seeing the passport details. Stays (Airbnb-style) next, but Airbnb's API is believed to be partner-only (not yet checked), so it likely needs a partner API with a sandbox.
+- **"Tell me who you are" in setup.** A spoken introduction (Whisper on the phone) that Nest turns into a profile kept on the phone only: name, home city, party size, dietary needs, travel preferences. The agent fills reservations and bookings from it instead of asking each time.
 
 **From Circle's current stack (researched 20 Nov 2026):**
 - **Circle Agent Wallets** in place of Nest's own daily budget: caps and allowlists enforced by Circle, sanctions screening per transfer. Checked 21 Nov 2026: the wallets work on Arc testnet, but spending policies are mainnet only, and the wallet is driven only through Circle's command-line tool, which cannot run in an iPhone app. Revisit on mainnet or when Circle ships an SDK.
