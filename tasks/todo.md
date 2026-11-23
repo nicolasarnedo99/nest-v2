@@ -1069,7 +1069,8 @@ With the Mac's Turtle server stopped, the phone decided APPLE.COM/BILL as Apple 
 
 Brief: `~/agent-wallet-mobile/tasks/brief-nest-mainnet-demo.md`. Nico's choices: npm first, Pyth price at buy time, Ondo's 24/7 price when the US market is shut, lower minimum plus max per buy.
 
-- [ ] 1. Move Nest onto `agent-wallet-mobile`: waits for `npm publish` (404 on npm today; `dist/` is not in git).
+- [x] 1. Nest on `agent-wallet-mobile` 0.2.0: `mobile/lib/circle.ts` and its tests removed, one re-login per network (the old Keychain item is deleted at launch), an Activate button for a wallet not yet deployed. From the iPhone on 24 Nov, read back from each chain: Base reservation search 0.01 USDC `0x1b3dc0b90377eff263f1b361d8e69e90299a7129fa24bac5d861da097fb05f88`; Arc lookup 0.01 `0xda48ce10c39f76a56c73d76ffc3af07da751b1eebe4b5668b9e35349e4bbd46e`; Arc Starbucks buy 1.00 `0xa6cc0442a084ad03be75abeae9fe25e0a70cf95d9974715f10e7c3460bb50f76`.
+- [ ] Restaurant search returned the catalog's first entries in alphabetical order, not a match for the request: find what search text reached agentres.
 - [ ] 2. Pyth-priced seller, Arc testnet first, then Base mainnet.
   - Contract: IndexSeller's order, nonce, signature and ERC-1155 shares unchanged; a listing holds a market feed (`Equity.US.X/USD`, 09:30–16:00 New York) and an optional 24/7 feed (`Crypto.XON/USD`, Ondo). `buy(order, signature, priceUpdate)` pushes the update, paying Pyth's fee from the seller's own ETH so the agent wallet sends no value, takes the market price if fresh, else the 24/7 one, else reverts; shares = value × 1e12 × 10^-expo / price. Emits which price it used.
   - Tests on the local chain with Pyth's MockPyth: market open, market shut with and without a 24/7 feed, a stale price, a few-cent buy.
