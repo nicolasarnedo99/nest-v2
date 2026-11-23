@@ -38,7 +38,7 @@ Mainnet is a separate Circle account, with its own proxy (`/proxy/live`), login 
 
 `circle services pay` to Agentic Reservations then paid 0.01 USDC from it: [`0xb7322949…1823`](https://basescan.org/tx/0xb7322949cdbef30a2ca20eb55a87944388f7c77290fe3ac1be5b97058e771823). Agentres's facilitator (the 402 carries Coinbase's `bazaar` extension) submitted the v,r,s `transferWithAuthorization` (`0xe3ee160e`) with the agent wallet's 65-byte signature. Base USDC accepted it, and 10 West Village restaurants came back.
 
-The app now keeps a Base session next to the Arc one (Settings, "Base · mainnet"). With the switch on, `dine()` pays Agentic Reservations from it.
+The app now keeps a Base session next to the Arc one (Settings, "Base · mainnet"). With the switch on, `dine()` pays Agentic Reservations from it. From the iPhone, after the second login, a spoken West Village search paid 0.01 USDC from `0xece7…48d4` to Agentic Reservations: [`0xf5266222…4d65`](https://basescan.org/tx/0xf526622256757407cccee3499161a4eebad77d5b3fdc3433cfe3079dda394d65), status success [measured: Base RPC].
 
 ## The answer to the crux
 

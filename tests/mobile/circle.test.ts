@@ -3,7 +3,8 @@
 import { constants, createCipheriv, createDecipheriv, createHash, generateKeyPairSync, privateDecrypt, publicEncrypt, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
-import forge from '../../mobile/node_modules/node-forge/lib/index.js'; // the app's own copy, the one circle.ts uses
+// @ts-expect-error -- node-forge's types live in mobile/; this deep path must be the app's own copy, the one circle.ts uses, so the stub reaches it
+import forge from '../../mobile/node_modules/node-forge/lib/index.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createLookupApp } from '../../server/lookup.js';
 import type { Store } from '../../mobile/lib/budget.js';
@@ -144,10 +145,14 @@ describe('loginKeys', () => {
   it('lets timers run while the key is made, even where setImmediate is a microtask', async () => {
     const original = forge.util.setImmediate;
     forge.util.setImmediate = (callback: () => void) => queueMicrotask(callback);
+    const step = forge.pki.rsa.stepKeyPairGenerationState;
+    let slices = 0;
+    forge.pki.rsa.stepKeyPairGenerationState = (state: object, ms: number) => { slices++; return step(state, ms); };
     let ticks = 0;
     const timer = setInterval(() => { ticks++; }, 1);
-    try { await loginKeys(); } finally { clearInterval(timer); forge.util.setImmediate = original; }
+    try { await loginKeys(); } finally { clearInterval(timer); forge.util.setImmediate = original; forge.pki.rsa.stepKeyPairGenerationState = step; }
     expect(ticks).toBeGreaterThan(0);
+    expect(ticks).toBeGreaterThanOrEqual(slices - 1); // a timer got its turn after every slice, not only once before the first
   }, 120_000);
 });
 
