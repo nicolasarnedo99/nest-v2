@@ -3,6 +3,7 @@
 // then through parseIntent + honest() from mobile/lib/chat.ts. Delete after the probe.
 //
 //   node probe-chat-eval.mjs --cases=heldout|validation --label=x [--model=QWEN3_5_2B_MULTIMODAL_Q4_K_M] [--lora=path] [--dir=probe-2b]
+//   node probe-chat-eval.mjs --file=cases-chat-blind.json --cases=blind --label=x ...   (a case file outside data/; --cases then only names the output)
 //
 // Also samples the resident memory of the model worker every 500 ms and records the peak.
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { performance } from 'node:perf_hooks';
 import * as sdk from '@qvac/sdk';
 import { CHAT_SYSTEM, chatResponseFormat, parseIntent, honest } from '../mobile/lib/chat.ts';
 import { memoryMb } from './lib.mjs';
+import { score } from './chat-score.mjs';
 
 const arg = name => process.argv.find(item => item.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
 const setName = arg('cases') ?? 'heldout';
@@ -19,35 +21,12 @@ const model = arg('model') ?? 'QWEN3_5_2B_MULTIMODAL_Q4_K_M';
 const lora = arg('lora') ? resolve(arg('lora')) : undefined;
 if (!sdk[model]) throw new Error(`Unknown model constant: ${model}`);
 if (lora && !existsSync(lora)) throw new Error(`Adapter not found: ${lora}`);
-const cases = JSON.parse(readFileSync(new URL(`data/probe-chat-${setName}.json`, import.meta.url), 'utf8'));
+const cases = JSON.parse(readFileSync(arg('file') ? resolve(arg('file')) : new URL(`data/probe-chat-${setName}.json`, import.meta.url), 'utf8'));
 const outDir = new URL(`results/${arg('dir') ?? 'probe-2b'}/`, import.meta.url);
 mkdirSync(outDir, { recursive: true });
 const outPath = new URL(`${label}-chat-${setName}.json`, outDir);
 const GENERATION = { temp: 0, predict: 192, reasoning_budget: 0 }; // turtle.config.json generationParams + App.tsx predict
 const modelConfig = { device: 'gpu', ctx_size: 1024, ...(lora ? { lora } : {}) };
-
-const norm = s => s.toLowerCase().replace(/(\d+)\s*gb/g, '$1gb').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const digits = s => (s.match(/\d+/g) ?? []).join(',');
-export function score(e, got, raw) {
-  const intentOk = got.intent === e.intent;
-  let fieldsOk = intentOk;
-  if (intentOk && e.intent === 'search') {
-    const words = new Set(norm(got.query).split(' '));
-    fieldsOk = norm(e.query).split(' ').every(w => words.has(w)) && got.maxPrice === e.maxPrice && got.currency === e.currency;
-  }
-  if (intentOk && e.intent === 'paid') fieldsOk = got.merchant.toLowerCase() === e.merchant.toLowerCase() && digits(got.amount) === digits(e.amount);
-  // An invented price: the user gave none and one survives (after honest) / came out of the model (raw).
-  const noPrice = e.intent === 'search' && e.maxPrice === null;
-  return { intentOk, fieldsOk, invented: noPrice && got.maxPrice !== null, inventedRaw: noPrice && raw?.maxPrice != null };
-}
-// Self-check of the scorer.
-{
-  const e = { intent: 'search', query: '15GB eSIM Vietnam', maxPrice: null, currency: null };
-  const s = score(e, { intent: 'search', query: 'Vietnam eSIM 15 GB', maxPrice: 20, currency: 'USD' }, { maxPrice: 20 });
-  if (!s.intentOk || s.fieldsOk || !s.invented || !s.inventedRaw) throw new Error('scorer self-check failed');
-  const p = score({ intent: 'paid', merchant: 'Bolt', amount: '$7' }, { intent: 'paid', merchant: 'bolt', amount: '7 USD' });
-  if (!p.fieldsOk) throw new Error('scorer self-check failed (paid)');
-}
 
 const report = { label, caseSet: setName, model, modelConfig, generationParams: GENERATION, startedAt: new Date().toISOString(), cases: [] };
 const save = () => writeFileSync(outPath, JSON.stringify(report, null, 2) + '\n');
