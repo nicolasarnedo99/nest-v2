@@ -4,7 +4,8 @@
 //                              index seller the phone pays (contracts/deployments/arc-index.json, see
 //                              stocks.mjs), and the ERC-8004 agents of the paid lookup, the demo shop
 //                              and the Bitrefill mirror it may call (registered on Sepolia, read only)
-//   assets/turtle-adapter.gguf the Qwen3.5 2B adapter that decides and reads Chat (the probe's final step)
+//   assets/turtle-adapter.gguf the Qwen3.5 2B adapter that reads Chat (the app's merchant decisions use EmbeddingGemma);
+//                              run-2b-mixed-v2-lr1e5, retrained 23 Nov 2026 (tasks/chat-adapter-retrain.md); run-2b-mixed was the first
 // Run with `npm run sync` after retraining, and before the first build.
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +50,7 @@ writeFileSync(here('../turtle.config.json'), JSON.stringify({
   chain: { chainId, token, seller, tokenName: 'USDC', tokenVersion: '2', sellerKind },
   lookup: { registry: lookup.registry, agentId: lookup.agentId, chainId: lookup.chainId },
   shop: { registry: shop.registry, agentId: shop.agentId, chainId: shop.chainId }, mirror }, null, 2) + '\n');
-const adapter = here('../../classifier/adapters/run-2b-mixed/trained-lora-adapter.gguf');
+const adapter = here('../../classifier/adapters/run-2b-mixed-v2-lr1e5/trained-lora-adapter.gguf');
 if (!existsSync(adapter)) throw new Error(`No adapter at ${adapter}. Train and select one first (see classifier/).`);
 copyFileSync(adapter, here('../assets/turtle-adapter.gguf'));
 console.log('Wrote turtle.config.json and assets/turtle-adapter.gguf');
