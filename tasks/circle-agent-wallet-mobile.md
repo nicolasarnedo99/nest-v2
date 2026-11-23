@@ -32,6 +32,14 @@ The index seller's `buy` pulls USDC with the `bytes`-signature `receiveWithAutho
 
 Checked from the Mac with the CLI before the phone, on the order the app's own `buildOrder` makes: [`0x7fe9f47c…5e6a`](https://explorer.testnet.arc.io/tx/0x7fe9f47c4fc0b5f1fb3166131a6a2b64cd85acf6fcf1860ba51260b5c09f5e6a). Circle's bundler sent it through the ERC-4337 EntryPoint v0.7. It moved 0.10 USDC from the agent wallet to the seller and minted 0.001 Walmart shares (id 484) to the agent wallet. The balance fell from 19.97 to exactly 19.87, so **Circle sponsored the gas** [measured]. Circle's signature for the smart account was 65 bytes.
 
+## Base mainnet for Agentic Reservations (23 Nov 2026)
+
+Mainnet is a separate Circle account, with its own proxy (`/proxy/live`), login and wallets. Nico's Base agent wallet is `0xece745ef9d38a03473a5adafa6b71951170448d4`. A zero `approve` from it deployed it ([`0x23a68448…9029`](https://basescan.org/tx/0x23a68448ace4b365ed192d5a13e4df6adefe633200f4fdff83a733a0125e9029)) while it held no ETH, so **Circle sponsors gas on Base mainnet too** [measured]. Nico then funded it with 1.00 USDC.
+
+`circle services pay` to Agentic Reservations then paid 0.01 USDC from it: [`0xb7322949…1823`](https://basescan.org/tx/0xb7322949cdbef30a2ca20eb55a87944388f7c77290fe3ac1be5b97058e771823). Agentres's facilitator (the 402 carries Coinbase's `bazaar` extension) submitted the v,r,s `transferWithAuthorization` (`0xe3ee160e`) with the agent wallet's 65-byte signature. Base USDC accepted it, and 10 West Village restaurants came back.
+
+The app now keeps a Base session next to the Arc one (Settings, "Base · mainnet"). With the switch on, `dine()` pays Agentic Reservations from it.
+
 ## The answer to the crux
 
 **Circle's servers do not sign on the session alone, and the phone does not need any secret that only exists on the CLI's machine.** Every signature goes through a challenge, and the client approves it with a PIN hash. That PIN is not something the user types: the client derives it from a `userSecret` that Circle's server hands over at login, plus a `pinCodeUserShare` that comes with each challenge [code: `crypto.ts:387`, `sdk-client.ts:585`]. That is the "user's secret credential" in the Terms' description of 2-of-2 MPC, "Key Shares can only be invoked for signing with the user's secret credential" [docs: Agent Terms §4.1].

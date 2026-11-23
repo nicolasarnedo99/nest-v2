@@ -21,8 +21,11 @@ Five demos on the Circle Agent Wallet (asked 23 Nov, 03:30): Circle on Base afte
 - [x] One switch "Pay with it on Arc": lookups, buys, test funds, balance, Portfolio; entries name the Circle Agent Wallet
 - [x] Setup's wallet step: this phone's wallet or the Circle Agent Wallet (login there, then Add test funds to it)
 - [x] 762 tests, typecheck clean, Release build installed on the iPhone
-- [ ] Nico: mainnet CLI login and about 0.10 USDC on Base to the agent wallet; then the CLI pays agentres once
-- [ ] If agentres accepts the agent wallet: Base session in the app, dine() pays from it
+- [x] Base agent wallet 0xece745ef…48d4: deployed with a zero approve (gas sponsored by Circle on mainnet), funded 1.00 USDC by Nico
+- [x] CLI paid agentres from it: 0xb7322949…1823 on Base, 10 West Village restaurants
+- [x] Base login in the app (second Circle login in the Settings box); dine() pays from it with the switch on; 767 tests; installed
+- [x] Developer option: sign 0.10 USDC on Base from this phone's wallet (built, unused: Nico sent from another wallet)
+- [ ] Nico on the phone: log in on Base in Settings, then the West Village voice search; tx on Basescan
 - [ ] Nico on the phone: replay Setup with Circle, add funds, a card tap that buys (Carrefour), a receipt buy (Careem), Galadari
 
 ## Tether stack rebuild, 13 to 15 Nov (branch tether-stack)
