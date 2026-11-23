@@ -28,6 +28,7 @@ import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget'
 import { parseLog, receivedEntry, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
 import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, walletSigner, type Requirement } from './lib/x402';
 import { circleCall, circleSigner } from './lib/circle';
+import { baseTransfer } from './lib/base-transfer';
 import { CircleWalletCard, useCircleWallet } from './screens/CircleWallet';
 import { paidDiscovery } from './lib/agentres';
 import { orderUrl, type ShopQuote } from './lib/shop';
@@ -678,6 +679,15 @@ export default function App() {
     return readReceiptRemote(fetch, lookupOrigin(agent.endpoint), new Uint8Array(await new File(uri).arrayBuffer()), contentType);
   };
 
+  // Developer option: 0.10 USDC on Base, signed by this phone's own wallet for whoever submits it (lib/base-transfer.ts).
+  const signBaseTransfer = async (to: string) => {
+    if (!wallet.address) throw new Error('The wallet is not open yet');
+    const nonce = `0x${Array.from(globalThis.crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('')}` as const;
+    const { typed, authorization } = baseTransfer({ from: wallet.address, to, nowSeconds: Math.floor(Date.now() / 1000), nonce });
+    const signature = await wallet.extension().signTypedData({ domain: typed.domain, types: typed.types, message: typed.message });
+    if (typeof signature !== 'string') throw new Error('The wallet returned no signature');
+    return JSON.stringify({ ...authorization, signature });
+  };
   // One-tap test funds: morty's /arc/faucet, found beside the lookup, sends 5 USDC on Arc; then the balance is read again.
   const addTestFunds = async () => {
     if (!payingAddress) throw new Error('The wallet is not open yet');
@@ -876,7 +886,7 @@ export default function App() {
         <Agent models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
           status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts}
           onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={payingAddress} addTestFunds={addTestFunds}
-          agentLeft={agentLeftToday} circleWallet={<CircleWalletCard {...circle} />} />
+          agentLeft={agentLeftToday} circleWallet={<CircleWalletCard {...circle} />} signBaseTransfer={signBaseTransfer} />
       </Sheet>}
       </>}
     </KeyboardAvoidingView>
