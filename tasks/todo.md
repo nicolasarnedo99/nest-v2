@@ -1,5 +1,17 @@
 # Turtle preparation
 
+## Remove WDK: the Circle Agent Wallet is Nest v2's only wallet (24 Nov 2026)
+
+Nico: one wallet, Circle's, so Circle sponsors all gas. The SDK switch comes later, once the SDK repo is ready.
+
+- [x] lib and tests: drop walletSigner (tests use a plain signer), lib/wallet.ts, the gas-only order helpers; balance check without gas
+- [x] App: every payment through the Circle signer (lookup, buy, shop, mirror, reservations); gates on the Circle login; Bitrefill sign-in with a throwaway key; Start over logs out of Circle
+- [x] Screens: Setup's wallet step is the Circle login only; Settings drops the "Pay with it" switch; Portfolio and "Where things run" texts
+- [x] Packages and native: remove @tetherto/*, the worklet bundler, the WDK pins, wdk.config.js, the addon plugin; prebuild, build, install; QVAC still loads
+- [x] Docs: README and ROADMAP v2 parts say Circle, not WDK
+- [x] Commits
+- [ ] Nico: open Nest on the phone and check the model loads and Setup's Circle login works (the phone was locked, so launch was not checked)
+
 ## Circle Agent Wallet on the phone, 23 Nov 2026 (testnet spike)
 
 Trace and decisions: tasks/circle-agent-wallet-mobile.md. Login is Auth V2 with node-forge RSA keys made on the phone.

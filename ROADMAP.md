@@ -5,7 +5,7 @@ Nest v1 is the Tether version: on-device AI with QVAC, a WDK wallet, x402 paymen
 ## Done: the Circle demo (20–21 Nov 2026)
 v2 runs on **Arc testnet**, Circle's chain, where USDC is the gas token. Ethereum Sepolia was tried first and dropped: gas paid through Circle's Paymaster cost 3.32 USDC per operation there (see FINDINGS.md).
 - **USDC instead of USD₮0.** Savings buys, shop orders, Bitrefill orders and lookups all pay in Circle's USDC on Arc. Savings buys go through an index seller on Arc that lists the S&P 500.
-- **Gas paid in USDC, with no sponsor.** The phone's WDK wallet pays its own gas in USDC, about 0.0024 USDC per buy, shown on each entry. Circle's Paymaster was proven on Sepolia from a WDK 7702 wallet, which needed 400k paymaster verification gas instead of the quickstart's 200k, and is kept as a finding.
+- **Gas sponsored by Circle.** Since 24 Nov 2026 the phone has one wallet, a Circle Agent Wallet, and Circle sponsors its gas (measured on Arc testnet and Base mainnet). Until then the phone's WDK wallet paid its own gas in USDC, about 0.0024 USDC per buy. Circle's Paymaster was proven on Sepolia from a WDK 7702 wallet, which needed 400k paymaster verification gas instead of the quickstart's 200k, and is kept as a finding.
 - **x402 settled by Circle.** The shop, lookup and mirror for v2 run under `/arc` on morty and settle through Circle's x402 Facilitator Service; v1's routes are unchanged.
 - **Add test funds.** One tap sends 5 USDC from morty's supply; Circle's faucet is the fallback.
 - **A daily budget for the agent,** 50 USDC by default, refused before signing. x402 defines no budgets, and Circle's study framed agents around "a small budget and a clear definition of done".
