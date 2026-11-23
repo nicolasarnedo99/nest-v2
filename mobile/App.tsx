@@ -25,8 +25,7 @@ import { brandIndex, explain, placeMerchant, type BrandIndex, type BrandTable } 
 import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget';
 import { parseLog, receivedEntry, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
 import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, type Requirement } from './lib/x402';
-import { circleCall, circleSigner } from './lib/circle';
-import { CircleWalletCard, useCircleWallet } from './screens/CircleWallet';
+import { CircleWalletCard, agents, useCircleWallet } from './screens/CircleWallet';
 import { paidDiscovery } from './lib/agentres';
 import { orderUrl, type ShopQuote } from './lib/shop';
 import { mirrorOrderUrl, packageLabel, paidMirrorOrder, type MirrorQuote } from './lib/mirror';
@@ -187,7 +186,7 @@ export default function App() {
   const [wiped, setWiped] = useState(false);
   const startOver = async () => {
     if (busyRef.current || queued > 0) throw new Error('Nest is still working on a payment; try again when it ends');
-    await circle.keep(null);
+    await circle.logout();
     for (const file of [logFile, chatFile, spentFile, agentFile, settingsFile, tourFile]) if (file.exists) file.delete();
     setWiped(true);
   };
@@ -320,12 +319,12 @@ export default function App() {
       const short = shortfall(balance, amount);
       if (short) throw new Error(short);
       spent = spend(budget, amount);
-      const signature = await circleSigner(session).signTypedData({ domain: typed.domain, types: typed.types, primaryType: typed.primaryType, message: typed.message });
+      const signature = await agents.arc.signTypedData({ domain: typed.domain, types: typed.types, primaryType: typed.primaryType, message: typed.message });
       if (typeof signature !== 'string') throw new Error('The wallet returned no signature');
       setPay(id, { state: 'sending', value });
       spent.submit();
       // Circle's bundler sends the buy, sponsors its gas and says when it is final.
-      const { transaction } = await circleCall(session, buyCall(config.chain, order, signature as `0x${string}`));
+      const { hash: transaction } = await agents.arc.call(buyCall(config.chain, order, signature as `0x${string}`));
       setPay(id, { state: 'bought', value, transaction, confirmed: true, wallet: 'circle' });
     } catch (error) {
       spent?.release();
@@ -430,7 +429,7 @@ export default function App() {
         else {
           try {
             found = await paidLookup({ url: arcEndpoint(agent.endpoint), merchant: name, budget, agentBudget: agentBudgetNow(),
-              signer: circleSigner(circleSession),
+              signer: await agents.arc.x402Signer(),
               expected: { ...X402, maxAmount: MAX_FEE, payTo: agent.wallet } });
           } catch (error) {
             setLookup(id, { state: 'paying', error: error instanceof LookupFailed ? error.message : `Lookup unavailable: ${String(error)}` });
@@ -723,7 +722,7 @@ export default function App() {
     let investing = false; // once settled, the invest after it holds busyRef and releases it
     try {
       const { order: answer, amount, transaction } = await paidOrder({ url: orderUrl(agent.endpoint, token), timeoutMs: 90_000,
-        signer: circleSigner(session),
+        signer: await agents.arc.x402Signer(),
         expected: { ...X402, maxAmount: BigInt(quote.amount), payTo: agent.wallet }, agentBudget: agentBudgetNow(), ...(strategiesNow.current.maxOrder ? { maxOrder: BigInt(strategiesNow.current.maxOrder) } : {}),
         fetch: (input, init) => fetch(input, init).then(response => { status = response.status; return response; }), ...watch });
       update({ ...current, state: 'done', orderId: answer.orderId, amount: amount.toString(), ...(transaction ? { transaction } : {}) });
@@ -742,11 +741,11 @@ export default function App() {
   // Only Confirm in the Bitrefill sheet calls this: the shop order's rules, paid to the mirror agent's wallet in USDC on Arc. Bitrefill is never paid.
   // Agentic Reservations: one paid search (0.01 USDC, real USDC on Base), only after the chat's Pay tap.
   // Paid from the Circle Agent Wallet's Base wallet, a second Circle login (mainnet is a separate Circle account).
-  const dine = (search: string) => {
+  const dine = async (search: string) => {
     const base = circle.now.current?.base;
-    if (!base) return Promise.reject(new Error('Log in to your Circle Agent Wallet on Base first (Settings), to pay in real USDC'));
-    if (Date.now() >= base.expiresAt) return Promise.reject(new Error('The Circle Agent Wallet session on Base expired, log in again in Settings'));
-    return paidDiscovery({ search, signer: circleSigner(base), agentBudget: agentBudgetNow() });
+    if (!base) throw new Error('Log in to your Circle Agent Wallet on Base first (Settings), to pay in real USDC');
+    if (Date.now() >= base.expiresAt) throw new Error('The Circle Agent Wallet session on Base expired, log in again in Settings');
+    return paidDiscovery({ search, signer: await agents.base.x402Signer(), agentBudget: agentBudgetNow() });
   };
 
   const orderMirror = async (agent: ShopAgent, { token, quote, wouldPay }: MirrorQuote, progress: (paying: Paying) => void, onStart?: (at: number) => void): Promise<Ordered> => {
@@ -772,7 +771,7 @@ export default function App() {
     let investing = false;
     try {
       const { order: answer, amount, transaction } = await paidMirrorOrder({ url: mirrorOrderUrl(agent.endpoint, token), timeoutMs: 90_000,
-        signer: circleSigner(session),
+        signer: await agents.arc.x402Signer(),
         expected: { ...X402, maxAmount: BigInt(quote.amount), payTo: agent.wallet }, agentBudget: agentBudgetNow(), ...(strategiesNow.current.maxOrder ? { maxOrder: BigInt(strategiesNow.current.maxOrder) } : {}),
         fetch: (input, init) => fetch(input, init).then(response => { status = response.status; return response; }), ...watch });
       update({ ...current, state: 'done', orderId: answer.orderId, amount: amount.toString(), ...(transaction ? { transaction } : {}) });

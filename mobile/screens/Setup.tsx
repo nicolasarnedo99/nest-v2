@@ -7,7 +7,7 @@ import { color, radius, type } from '../ui/theme';
 import { SMALLEST_BUY, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
 import type { TestFunds } from '../lib/faucet';
 import { AddFunds, ReaderPicker, StrategyPicker } from './Agent';
-import { CircleLogin, type useCircleWallet } from './CircleWallet';
+import { Activate, CircleLogin, type useCircleWallet } from './CircleWallet';
 import { short } from './Agent';
 
 const WELCOME = [['Your AI', 'A local AI model running on this phone'], ['Your wallet', 'A Circle Agent Wallet: Circle signs, this phone approves'],
@@ -99,8 +99,9 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
             <Text style={s.mono}>{circle.wallet.session.address}</Text>
           </View>
         </Panel>
+        <Activate network="arc" address={circle.wallet.session.address} />
         <AddFunds address={circle.wallet.session.address} add={addTestFunds} />
-      </> : <CircleLogin done={session => circle.keep({ session })} />}
+      </> : <CircleLogin done={circle.refresh} />}
       <View style={s.grow} />
       <Button title="Continue" disabled={!circle.wallet} onPress={() => go(4)} />
     </Page>,
