@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@openzeppelin/contracts": "4.9.6",
+    "@pythnetwork/pyth-sdk-solidity": "4.1.0",
     "solc": "0.8.4",
     "viem": "2.56.3"
   },

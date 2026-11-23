@@ -58,8 +58,9 @@ if (!process.argv.includes('--offline')) {
   console.log(`${name}: runtime bytecode identical to ${USDT0_PLASMA.implementation} on Plasma (${(live.length - 2) / 2} bytes)`);
 }
 
-// 2. This repo's contracts, same compiler, OpenZeppelin resolved from node_modules.
-const ownSources = Object.fromEntries(['src/StockSeller.sol', 'src/IndexSeller.sol', 'src/Proxy.sol'].map(path => [path, { content: read(path) }]));
+// 2. This repo's contracts, same compiler, OpenZeppelin and Pyth resolved from node_modules.
+const ownSources = Object.fromEntries(['src/StockSeller.sol', 'src/IndexSeller.sol', 'src/PythIndexSeller.sol', 'src/Proxy.sol',
+  'src/PythMock.sol'].map(path => [path, { content: read(path) }]));
 const findImports = path => {
   try { return { contents: readFileSync(require.resolve(path), 'utf8') }; }
   catch { return { error: `Not found: ${path}` }; }
@@ -68,5 +69,7 @@ const own = compile(ownSources, { optimizer: { enabled: true, runs: 200 } }, fin
 emit('StockSeller', own['src/StockSeller.sol'].StockSeller);
 emit('StandInStock', own['src/StockSeller.sol'].StandInStock);
 emit('IndexSeller', own['src/IndexSeller.sol'].IndexSeller);
+emit('PythIndexSeller', own['src/PythIndexSeller.sol'].PythIndexSeller);
+emit('MockPyth', own['@pythnetwork/pyth-sdk-solidity/MockPyth.sol'].MockPyth);
 emit('ERC1967Proxy', own['@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol'].ERC1967Proxy);
-console.log('Wrote artifacts: TetherTokenOFTExtension, StockSeller, StandInStock, IndexSeller, ERC1967Proxy');
+console.log('Wrote artifacts: TetherTokenOFTExtension, StockSeller, StandInStock, IndexSeller, PythIndexSeller, MockPyth, ERC1967Proxy');

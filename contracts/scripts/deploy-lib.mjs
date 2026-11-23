@@ -1,12 +1,13 @@
 // Deploys the demo's contracts with viem. Used by scripts/deploy.mjs for
 // Sepolia and by the tests for a local chain, so both exercise the same code.
 import { readFileSync } from 'node:fs';
-import { encodeFunctionData, parseUnits } from 'viem';
+import { encodeFunctionData, parseUnits, zeroHash } from 'viem';
 
 const load = name => JSON.parse(readFileSync(new URL(`../artifacts/${name}.json`, import.meta.url), 'utf8'));
 export const artifacts = {
   token: load('TetherTokenOFTExtension'), proxy: load('ERC1967Proxy'),
-  seller: load('StockSeller'), stock: load('StandInStock'), indexSeller: load('IndexSeller')
+  seller: load('StockSeller'), stock: load('StandInStock'), indexSeller: load('IndexSeller'),
+  pythIndexSeller: load('PythIndexSeller'), mockPyth: load('MockPyth')
 };
 export const companies = JSON.parse(readFileSync(new URL('../companies.json', import.meta.url), 'utf8'));
 
@@ -79,6 +80,33 @@ export async function listCompanies({ publicClient, walletClient }, seller, list
 
 // The index seller starts with no listings; the deployer is its owner and lists with listCompanies.
 export const deployIndexSeller = (clients, token) => deployer(clients)(artifacts.indexSeller, [token]);
+
+// The Pyth index seller prices each buy from `pyth`, refusing prices older than `maxAge` seconds. The deployer owns it
+// and lists with listPythCompanies; it pays Pyth's update fee itself, so send it a little native token before buys.
+export const deployPythIndexSeller = (clients, token, pyth, maxAge) =>
+  deployer(clients)(artifacts.pythIndexSeller, [token, pyth, maxAge]);
+
+// listCompanies for the Pyth index seller: a company carries its Pyth feed ids instead of a price, and
+// `alwaysOnFeed` may be left out. Ids already listed are skipped, so a run that stopped halfway can be repeated.
+export async function listPythCompanies({ publicClient, walletClient }, seller, list, batchSize) {
+  const abi = artifacts.pythIndexSeller.abi;
+  const pending = [];
+  for (const [id, company] of list.entries()) {
+    const [marketFeed] = await retry(() => publicClient.readContract({ address: seller, abi, functionName: 'listings', args: [id] }));
+    if (marketFeed === zeroHash) pending.push({ id, ...company });
+  }
+  const batches = [];
+  for (let start = 0; start < pending.length; start += batchSize) {
+    const batch = pending.slice(start, start + batchSize);
+    const hash = await retry(() => walletClient.writeContract({ address: seller, abi, functionName: 'list',
+      args: [batch.map(c => c.id), batch.map(c => c.stockName), batch.map(c => c.symbol), batch.map(c => c.marketFeed),
+        batch.map(c => c.alwaysOnFeed ?? zeroHash)] }));
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== 'success') throw new Error(`Listing failed: ${hash}`);
+    batches.push({ hash, ids: [batch[0].id, batch.at(-1).id], gasUsed: receipt.gasUsed });
+  }
+  return batches;
+}
 
 export async function deployAll({ publicClient, walletClient }) {
   const deploy = deployer({ publicClient, walletClient });
