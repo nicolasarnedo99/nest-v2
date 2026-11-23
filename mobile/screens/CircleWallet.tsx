@@ -6,10 +6,11 @@ import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-nativ
 import * as Keychain from 'react-native-keychain';
 import { Button, Card, Toggle } from '../ui/kit';
 import { color, radius, type } from '../ui/theme';
-import { finishLogin, loginKeys, startLogin, usdcBalance, type CircleSession, type LoginKeys, type PendingLogin } from '../lib/circle';
+import { finishLogin, loginKeys, startLogin, usdcBalance, type CircleSession, type LoginKeys, type Network, type PendingLogin } from '../lib/circle';
 import { short } from './Agent';
 
-export type CircleWallet = { session: CircleSession; pays: boolean };
+// `base`: the Base mainnet session for Agentic Reservations (real USDC); Circle keeps mainnet apart, so it is a second login.
+export type CircleWallet = { session: CircleSession; pays: boolean; base?: CircleSession };
 const SERVICE = 'nest.circle-agent-wallet';
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -23,7 +24,7 @@ export function useCircleWallet() {
       .then(found => {
         // A wallet saved before the switch covered buys kept it as `payLookups`.
         const saved = found ? (JSON.parse(found.password) as CircleWallet & { payLookups?: boolean }) : null;
-        const value = saved ? { session: saved.session, pays: saved.pays ?? saved.payLookups ?? false } : null;
+        const value = saved ? { session: saved.session, pays: saved.pays ?? saved.payLookups ?? false, ...(saved.base ? { base: saved.base } : {}) } : null;
         now.current = value; setWallet(value);
       })
       .catch(error => { setProblem(`Could not read the Circle session: ${message(error)}`); setWallet(null); });
@@ -41,15 +42,15 @@ export function CircleWalletCard({ wallet, problem, keep }: ReturnType<typeof us
     <Card>
       <View style={s.row}>
         <Text style={s.label}>Circle Agent Wallet · Arc testnet</Text>
-        {wallet === undefined ? <Text style={s.small}>Reading…</Text> : wallet ? <LoggedIn wallet={wallet} keep={keep} /> : <CircleLogin keep={keep} pays={false} />}
+        {wallet === undefined ? <Text style={s.small}>Reading…</Text> : wallet ? <LoggedIn wallet={wallet} keep={keep} /> : <CircleLogin done={session => keep({ session, pays: false })} />}
         {problem && <Text style={s.small}>{problem}</Text>}
       </View>
     </Card>
   );
 }
 
-// `pays`: whether the wallet pays as soon as it is logged in (Setup's choice) or waits for the switch (Settings).
-export function CircleLogin({ keep, pays }: { keep(value: CircleWallet): Promise<void>; pays: boolean }) {
+// `done` keeps the new session: Setup's choice pays at once, Settings waits for the switch, Base adds itself to the wallet.
+export function CircleLogin({ network = 'arc', done }: { network?: Network; done(session: CircleSession): Promise<void> }) {
   const keys = useRef<Promise<LoginKeys> | null>(null);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -65,16 +66,17 @@ export function CircleLogin({ keep, pays }: { keep(value: CircleWallet): Promise
   };
   const send = () => {
     setBusy('Preparing the login key…'); setError(null);
-    (keys.current ?? freshKeys()).then(made => { setBusy('Sending the code…'); return startLogin(email.trim(), made); })
+    (keys.current ?? freshKeys()).then(made => { setBusy('Sending the code…'); return startLogin(email.trim(), made, fetch, network); })
       .then(started => { setPending(started); setBusy(null); }, failed => { setBusy(null); setError(message(failed)); keys.current = null; });
   };
   const confirm = () => {
     setBusy('Logging in…'); setError(null);
-    finishLogin(pending!, code).then(session => keep({ session, pays }))
+    finishLogin(pending!, code).then(done)
       .catch(failed => { setBusy(null); setCode(''); setError(message(failed)); });
   };
   return <>
-    <Text style={s.small}>Log in with the email you use for Circle's CLI. Circle emails a code; this phone keeps the session in its Keychain.</Text>
+    <Text style={s.small}>{network === 'base' ? 'Mainnet is a separate Circle login: Circle emails another code. This wallet holds real USDC.'
+      : "Log in with the email you use for Circle's CLI. Circle emails a code; this phone keeps the session in its Keychain."}</Text>
     {pending === null
       ? <TextInput style={s.input} value={email} onChangeText={setEmail} onFocus={() => { if (!keys.current) freshKeys(); }} placeholder="Email" autoCapitalize="none" autoCorrect={false}
           keyboardType="email-address" textContentType="emailAddress" autoComplete="email" editable={!busy} accessibilityLabel="Circle email" />
@@ -100,12 +102,33 @@ function LoggedIn({ wallet, keep }: { wallet: CircleWallet; keep(value: CircleWa
     </View>
     <Text style={s.small}>{expired ? 'The session expired: log out, then log in again.' : balance === null ? 'Reading the balance from Circle…' : `${balance} USDC, as Circle reports it`}</Text>
     <View style={s.line}>
-      <Text style={s.value}>Pay with it on Arc</Text>
-      <Toggle value={pays} onChange={next => save({ ...wallet, pays: next })} label="Pay with the Circle Agent Wallet on Arc" />
+      <Text style={s.value}>Pay with it</Text>
+      <Toggle value={pays} onChange={next => save({ ...wallet, pays: next })} label="Pay with the Circle Agent Wallet" />
     </View>
-    <Text style={s.small}>Lookups, stock buys and test funds use it instead of this phone's wallet. Circle signs each payment after Nest's own checks and limits; the keys stay split between Circle and this session. Session until {new Date(session.expiresAt).toLocaleDateString()}.</Text>
+    <Text style={s.small}>Lookups, stock buys and test funds on Arc testnet{wallet.base ? ', and Agentic Reservations on Base,' : ''} use it instead of this phone's wallet. Circle signs each payment after Nest's own checks and limits; the keys stay split between Circle and this session. Session until {new Date(session.expiresAt).toLocaleDateString()}.</Text>
+    <BaseWallet wallet={wallet} keep={keep} />
     <Button kind="secondary" title="Log out" onPress={() => save(null)} />
     {error && <Text style={s.error}>{error}</Text>}
+  </>;
+}
+
+// Base mainnet, for Agentic Reservations: its own login, address and balance, under the Arc wallet.
+function BaseWallet({ wallet, keep }: { wallet: CircleWallet; keep(value: CircleWallet | null): Promise<void> }) {
+  const { base } = wallet;
+  const expired = !!base && Date.now() >= base.expiresAt;
+  const [balance, setBalance] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { if (base && !expired) usdcBalance(base).then(setBalance, failed => setError(message(failed))); }, [base, expired]);
+  return <>
+    <Text style={s.label}>Base · mainnet, real USDC, for Agentic Reservations</Text>
+    {base ? <>
+      <View style={s.line}>
+        <Text style={s.value}>{short(base.address)}</Text>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void Share.share({ message: base.address })}><Text style={s.link}>Copy address</Text></Pressable>
+      </View>
+      <Text style={s.small}>{expired ? 'The Base session expired: log out, then log in again.' : error ? `Balance unavailable: ${error}`
+        : balance === null ? 'Reading the balance from Circle…' : `${balance} USDC on Base, as Circle reports it`}</Text>
+    </> : <CircleLogin network="base" done={session => keep({ ...wallet, base: session })} />}
   </>;
 }
 

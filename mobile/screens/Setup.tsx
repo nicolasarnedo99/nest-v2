@@ -108,7 +108,7 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
           </View>
         </Panel>
         <AddFunds address={circle.wallet.session.address} add={addTestFunds} />
-      </> : <CircleLogin keep={circle.keep} pays />)}
+      </> : <CircleLogin done={session => circle.keep({ session, pays: true })} />)}
       {walletKind === 'phone' && wallet.address && (
         <Panel>
           <View style={s.panelBody}>

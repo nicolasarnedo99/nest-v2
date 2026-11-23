@@ -802,9 +802,12 @@ export default function App() {
 
   // Only Confirm in the Bitrefill sheet calls this: the shop order's rules, paid to the mirror agent's wallet in USDC on Arc. Bitrefill is never paid.
   // Agentic Reservations: one paid search (0.01 USDC, real USDC on Base), only after the chat's Pay tap.
+  // With Circle paying and logged in on Base, the Circle Agent Wallet's Base wallet pays; an expired session refuses rather than switch wallets.
   const dine = (search: string) => {
     if (!wallet.address) return Promise.reject(new Error('The wallet is not open yet'));
-    return paidDiscovery({ search, signer: walletSigner(wallet.address, data => wallet.extension().signTypedData(data)), agentBudget: agentBudgetNow() });
+    const base = circle.now.current?.pays ? circle.now.current.base : undefined;
+    if (base && Date.now() >= base.expiresAt) return Promise.reject(new Error('The Circle Agent Wallet session on Base expired, log in again in Settings'));
+    return paidDiscovery({ search, signer: base ? circleSigner(base) : walletSigner(wallet.address, data => wallet.extension().signTypedData(data)), agentBudget: agentBudgetNow() });
   };
 
   const orderMirror = async (agent: ShopAgent, { token, quote, wouldPay }: MirrorQuote, progress: (paying: Paying) => void, onStart?: (at: number) => void): Promise<Ordered> => {
