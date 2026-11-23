@@ -2,7 +2,7 @@
 // Drives the step bar in the entry sheet, so you can see which step the agent is on while it works.
 import { parseAmount } from '../../server/money';
 import { formatUnits } from 'viem';
-import { buyFailed, money, orderToken, shown } from './holdings';
+import { INDEX_SHARE, buyChain, buyFailed, money, orderToken, shown } from './holdings';
 import { investedIn, showExplanation } from './bought';
 import type { Entry, InvestTarget, Order, Pay, WouldPay } from './log';
 
@@ -68,10 +68,15 @@ function investStep(order: Order, { company, reason, of }: InvestTarget, pay?: P
   if (!pay) return step('active', `Investing in ${target}…`);
   if (pay.error?.startsWith('Nothing bought')) return step('skipped', pay.error);
   if (pay.error !== undefined) return step('failed', `Invest in ${target} failed: ${pay.error}`);
-  if (pay.state === 'bought') return pay.confirmed ? step('done', [`Invested ${value}in ${target}`, gasNote(pay, 'gasless buy')].filter(Boolean).join(' · '))
-    : step('failed', `Invest in ${target} failed on ${pay.userOperation ? 'Sepolia' : 'Arc testnet'}`);
+  if (pay.state === 'bought') return pay.confirmed ? step('done', (pay.chain === 'base' ? [`Invested ${value}in ${target}, ${INDEX_SHARE}`, pythNote(pay)]
+      : [`Invested ${value}in ${target}`, gasNote(pay, 'gasless buy')]).filter(Boolean).join(' · '))
+    : step('failed', `Invest in ${target} failed on ${buyChain(pay)}`);
   return step('active', `Investing ${value}in ${target}…`);
 }
+
+// The Pyth price a buy on Base was bought at, as its PricedAt log said.
+const pythNote = (pay: Pay) => pay.pricedAt
+  ? `Pyth: ${pay.pricedAt.price} USD a share at ${new Date(pay.pricedAt.publishTime * 1000).toISOString().slice(11, 19)} UTC` : 'Pyth price not read back';
 
 // What a buy paid for gas: on Arc the wallet pays it in USDC (18 decimals); a Sepolia buy (a UserOperation) was sponsored.
 export const gasNote = (pay: Pay, sponsored: string) => pay.gas ? `Gas ${Number(formatUnits(BigInt(pay.gas), 18)).toFixed(4)} USDC` : pay.userOperation ? sponsored : '';
@@ -138,6 +143,8 @@ export function timeline(entry: Decided): TimelineStep[] {
     : { key: 'buy', state: 'failed', title: company ? `Buying ${company} failed` : 'The buy failed', detail: pay.error });
   else if (pay?.state === 'bought') out.push(pay.confirmed === false
     ? { key: 'buy', state: 'failed', title: buyFailed(pay), detail: `${company ?? entry.merchant} · reverted`, ...tx(pay.transaction) }
+    : pay.chain === 'base' ? { key: 'buy', state: 'done', title: `Bought ${of}, ${INDEX_SHARE}`,
+      detail: ['Base mainnet, real USDC', pythNote(pay), 'Circle Agent Wallet, approved on this phone'].join(' · '), ...tx(pay.transaction) }
     : { key: 'buy', state: 'done', title: `Bought ${of}`, detail: (pay.wallet === 'circle' ? ['Circle Agent Wallet, approved on this phone', 'gas sponsored by Circle']
       : ['signed on this phone', gasNote(pay, 'gas paid by the paymaster')]).filter(Boolean).join(' · '), ...tx(pay.transaction) });
   else if (pay) out.push({ key: 'buy', state: 'active', title: `Buying ${of}`, detail: WAITING[pay.state] });

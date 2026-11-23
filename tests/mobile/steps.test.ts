@@ -104,6 +104,11 @@ describe('paySteps: the invest after an order', () => {
     expect(invest(shop(), apple, { state: 'bought', value: '1', transaction: BUY, confirmed: true, userOperation: '0xop' }).text).toBe('Invested 1.00 in Apple · gasless buy');
   });
 
+  it('says an invest on Base is a tokenised demo index share, at the Pyth price it used', () => {
+    const pay = { state: 'bought', value: '1', transaction: BUY, confirmed: true, chain: 'base', pricedAt: { feed: TX, price: '250', publishTime: 1795530600 } } as Pay;
+    expect(invest(shop(), owner, pay).text).toBe('Invested 1.00 in Amazon (owner of Amazon.ae), a tokenised demo index share · Pyth: 250 USD a share at 14:30:00 UTC');
+  });
+
   it('waits for the order, and is skipped when the order fails', () => {
     expect(invest(shop({ state: 'paying', transaction: undefined }))).toMatchObject({ state: 'pending' });
     expect(invest(shop({ state: 'paying', error: 'Declined' }))).toMatchObject({ state: 'skipped' });
@@ -116,6 +121,8 @@ describe('paySteps: the invest after an order', () => {
       .toEqual({ key: 'invested', state: 'failed', text: 'Invest in Amazon (owner of Amazon.ae) failed: bundler down' });
     expect(invest(shop(), owner, { state: 'bought', value: '1', transaction: BUY, confirmed: false }))
       .toEqual({ key: 'invested', state: 'failed', text: 'Invest in Amazon (owner of Amazon.ae) failed on Arc testnet', transaction: BUY });
+    expect(invest(shop(), owner, { state: 'bought', value: '1', transaction: BUY, confirmed: false, chain: 'base' }).text)
+      .toBe('Invest in Amazon (owner of Amazon.ae) failed on Base');
   });
 });
 
@@ -214,6 +221,16 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
     expect(t({ company: 'Apple', pay: { ...bought, confirmed: false } }).at(-1)).toEqual(
       { key: 'buy', state: 'failed', title: 'The buy failed on Arc testnet', detail: 'Apple · reverted', transaction: TX });
     expect(t({ company: 'Apple', pay: { ...bought, userOperation: '0xop', confirmed: false } }).at(-1)!.title).toBe('The buy failed on Sepolia');
+  });
+
+  it('says a buy on Base is a tokenised demo index share, at the Pyth price it used', () => {
+    const FEED = `0x${'ab'.repeat(32)}`;
+    const onBase = { ...bought, wallet: 'circle', chain: 'base' };
+    expect(t({ company: 'Apple', pay: { ...onBase, pricedAt: { feed: FEED, price: '230.12345', publishTime: 1795530600 } } }).at(-1)).toEqual({ key: 'buy', state: 'done',
+      title: 'Bought 4.00 of Apple, a tokenised demo index share', detail: 'Base mainnet, real USDC · Pyth: 230.12345 USD a share at 14:30:00 UTC · Circle Agent Wallet, approved on this phone',
+      transaction: TX });
+    expect(t({ company: 'Apple', pay: onBase }).at(-1)!.detail).toBe('Base mainnet, real USDC · Pyth price not read back · Circle Agent Wallet, approved on this phone');
+    expect(t({ company: 'Apple', pay: { ...onBase, confirmed: false } }).at(-1)!.title).toBe('The buy failed on Base');
   });
 
   it('test funds received are one done step, naming the network', () => {

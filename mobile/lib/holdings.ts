@@ -40,8 +40,11 @@ const SEPOLIA = 'eip155:11155111';
 export const orderToken = (order: { network?: string }) => (order.network === SEPOLIA ? 'USD₮0' : 'USDC');
 export const orderChain = (order: { network?: string }) => (order.network === SEPOLIA ? 'Sepolia' : 'Arc testnet');
 
-// Where a buy ran: a UserOperation was sent on Sepolia, before Nest moved to Arc testnet.
-export const buyFailed = (pay: { userOperation?: string }) => `The buy failed on ${pay.userOperation ? 'Sepolia' : 'Arc testnet'}`;
+// Where a buy ran: a UserOperation was sent on Sepolia, before Nest moved to Arc testnet; Base is the Pyth seller, behind a setting.
+export const buyChain = (pay: { userOperation?: string; chain?: 'base' }) => (pay.chain === 'base' ? 'Base' : pay.userOperation ? 'Sepolia' : 'Arc testnet');
+export const buyFailed = (pay: { userOperation?: string; chain?: 'base' }) => `The buy failed on ${buyChain(pay)}`;
+// What a buy on Base mints: never call it a share of the company.
+export const INDEX_SHARE = 'a tokenised demo index share';
 
 export function summarise(entry: Entry): Summary {
   if ('error' in entry) return { pill: 'Error', line: entry.error, company: null };
@@ -54,7 +57,8 @@ export function summarise(entry: Entry): Summary {
   }
   const { pay, lookup } = entry;
   const company = entry.company ?? lookup?.listedParent ?? entry.category?.leader ?? null;
-  if (pay?.state === 'bought' && pay.confirmed === true) return { pill: 'Bought', line: `${company ?? entry.merchant} · ${pay.value !== undefined ? `${shown(pay.value)} invested` : 'bought'}`, company };
+  if (pay?.state === 'bought' && pay.confirmed === true) return { pill: 'Bought', line: `${company ?? entry.merchant} · ${pay.value !== undefined ? `${shown(pay.value)} invested` : 'bought'}${
+    pay.chain === 'base' ? ` · ${INDEX_SHARE} on Base` : ''}`, company };
   if (pay?.error?.startsWith('Nothing bought')) return { pill: 'Nothing bought', line: pay.error, company };
   if (pay?.error !== undefined) return { pill: 'Error', line: pay.error, company };
   if (pay?.state === 'bought') return { pill: 'Error', line: buyFailed(pay), company };

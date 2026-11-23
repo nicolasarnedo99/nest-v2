@@ -1,8 +1,8 @@
-// The settings sheet, from the wheel, one box each: the model, saving and its limits, the investment strategy, who reads receipts,
+// The settings sheet, from the wheel, one box each: the model, saving and its limits, buying on Base (once configured), the investment strategy, who reads receipts,
 // where things run, and memory. The wallet's balance is on the portfolio page; its address and test funds are here too.
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, LimitRow, Slider } from '../ui/kit';
+import { Button, Card, LimitRow, Slider, Toggle } from '../ui/kit';
 import { color, radius, space, type } from '../ui/theme';
 import { DEFAULT_MAX_DAY, PICKS, READERS, SMALLEST_BUY, agentBudget, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
 import { money } from '../lib/holdings';
@@ -14,6 +14,18 @@ import { clock } from './Activity';
 export type Balance = { value: bigint; at: number } | { error: string; last?: { value: bigint; at: number } } | null;
 
 export const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
+
+// Settings and Setup show it only once the config names a Base seller.
+export type BaseSwitch = { on: boolean; set(on: boolean): void };
+export function BuyOnBase({ on, set }: BaseSwitch) {
+  return <>
+    <View style={s.line}>
+      <Text style={[s.value, s.text]}>Buy on Base mainnet (real USDC)</Text>
+      <Toggle value={on} onChange={set} label="Buy on Base mainnet (real USDC)" />
+    </View>
+    <Text style={s.small}>Stock buys then pay real USDC from the Circle wallet on Base, at Pyth's price when each one lands. Each buys a tokenised demo index share, not a share of the company. Off: test USDC on Arc testnet.</Text>
+  </>;
+}
 
 // Circle's faucet sends test USDC on Arc testnet. The share sheet copies the address first, then the faucet opens to paste it.
 const FAUCET = 'https://faucet.circle.com';
@@ -114,7 +126,8 @@ function AgentBudgetRow({ strategies, setLimit, left }: { strategies: Strategies
   </>;
 }
 
-export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds, circleWallet }: {
+export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, buyOnBase, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds, circleWallet }: {
+  buyOnBase?: BaseSwitch; // undefined until a Base seller is configured
   models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null; addTestFunds(): Promise<TestFunds>;
   circleWallet?: ReactNode; // the Circle Agent Wallet box: login, balance, Base and Log out, under the wallet's address and test funds
   strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void;
@@ -141,6 +154,8 @@ export function Agent({ models, modelChoice, choose, choiceDisabled, status, str
           <AgentBudgetRow strategies={strategies} setLimit={setLimit} left={agentLeft} />
         </View>
       </Card>
+
+      {buyOnBase && <Card><View style={[s.row, s.last]}><BuyOnBase {...buyOnBase} /></View></Card>}
 
       <Card>
         <View style={[s.row, s.last]}>

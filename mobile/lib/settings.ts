@@ -24,7 +24,9 @@ export const SMALLEST_BUY = 10_000n; // 0.01 USDC
 // `pick` is what a purchase invests in; absent is the leader. Only the leader is built: the others are chosen and saved, and buy like it.
 // `receipts` is who reads receipt photos; absent is delegated inference to your own MacBook, the one built. Paid inference is
 // chosen and saved, and reads on your MacBook too (demo); off turns receipt reading off.
-export type Strategies = { share: number; maxBuy?: string; maxOrder?: string; maxDay?: string; pick?: Exclude<PickId, 'leader'>; receipts?: Exclude<ReaderId, 'own'> };
+// `buyOnBase` sends stock buys to the Pyth seller on Base mainnet, in real USDC; absent is off (Arc testnet). Only `true` turns it on.
+export type Strategies = { share: number; maxBuy?: string; maxOrder?: string; maxDay?: string; pick?: Exclude<PickId, 'leader'>; receipts?: Exclude<ReaderId, 'own'>;
+  buyOnBase?: true };
 export const READERS = [
   { id: 'paid', name: 'Paid inference', detail: 'Pay someone to read them for you, per receipt over x402 (demo: your MacBook)' },
   { id: 'own', name: 'Delegated inference', detail: 'Run your own model, on the cloud or your computer (today: QVAC OCR on your MacBook)' },
@@ -76,7 +78,7 @@ export function parseSettings(text: string | null): Settings {
   const receipts = READERS.find(r => r.id !== 'own' && r.id === fields.receipts)?.id as Strategies['receipts']; // unknown reads as your own computer
   const limits = { ...(typeof maxBuy === 'string' && maxBuy !== 'bad' ? { maxBuy } : {}), ...(typeof maxOrder === 'string' && maxOrder !== 'bad' ? { maxOrder } : {}),
     ...(typeof maxDay === 'string' && maxDay !== 'bad' ? { maxDay } : {}),
-    ...(pick ? { pick } : {}), ...(receipts ? { receipts } : {}) };
+    ...(pick ? { pick } : {}), ...(receipts ? { receipts } : {}), ...(fields.buyOnBase === true ? { buyOnBase: true as const } : {}) };
   const limitProblem = maxBuy === 'bad' || maxOrder === 'bad' || maxDay === 'bad' ? 'A limit was unreadable in the settings file, using no limit (the default for the agent budget)' : undefined;
   const withProblem = (problem: string | undefined) => (problem ? { problem } : {});
   if (typeof share === 'number' && Number.isInteger(share) && share >= 0 && share <= 100) return { model: model.id, strategies: { share, ...limits }, onboarded, ...withProblem(limitProblem) };

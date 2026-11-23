@@ -150,6 +150,17 @@ describe('parseSettings: the investment strategy', () => {
   });
 });
 
+describe('parseSettings: buying on Base mainnet', () => {
+  const read = (strategies: object) => parseSettings(JSON.stringify({ model: DEFAULT_MODEL, strategies }));
+  it('keeps it on when saved on; absent is off, the Arc testnet buys of today', () => {
+    expect(read({ share: 25, buyOnBase: true }).strategies).toEqual({ share: 25, buyOnBase: true });
+    expect(read({ share: 25 }).strategies).toEqual({ share: 25 });
+  });
+  it('reads anything but true as off, since a buy on Base spends real USDC', () => {
+    for (const buyOnBase of [false, 'true', 1, null, {}]) expect(read({ share: 25, buyOnBase }).strategies).toEqual({ share: 25 });
+  });
+});
+
 describe('the agent budget: a daily limit with a default', () => {
   const read = (strategies: object) => parseSettings(JSON.stringify({ model: DEFAULT_MODEL, strategies }));
   it('is 50 USDC a day when unset, null or unreadable', () => {

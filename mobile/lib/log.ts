@@ -3,12 +3,15 @@
 import { formatMicro, parseAmount } from '../../server/money';
 import { money } from './holdings';
 import type { Placement } from './merchant';
+import type { PricedAt } from './pyth';
 
 // `source` is where the lookup's answer came from ("demo data"); entries saved before it was recorded have none.
 // `wallet: 'circle'` marks a lookup or buy paid by the Circle Agent Wallet instead of this phone's own (display only).
 export type Lookup = { state: 'paying' | 'done'; operator?: string | null; listedParent?: string | null; fee?: string; transaction?: string; error?: string; agent?: string; source?: string; wallet?: 'circle' };
 // `userOperation` marks a buy sent on Sepolia before Nest moved to Arc; `gas` is what an Arc buy paid for gas, in USDC wei (18 decimals) as digits.
-export type Pay = { state: 'signing' | 'sending' | 'mining' | 'bought'; value?: string; transaction?: string; userOperation?: string; confirmed?: boolean; gas?: string; error?: string; wallet?: 'circle' };
+// `chain: 'base'` marks a buy on Base mainnet from the Pyth seller, and `pricedAt` the Pyth price it was bought at; absent is Arc testnet.
+export type Pay = { state: 'signing' | 'sending' | 'mining' | 'bought'; value?: string; transaction?: string; userOperation?: string; confirmed?: boolean; gas?: string; error?: string; wallet?: 'circle';
+  chain?: 'base'; pricedAt?: PricedAt };
 // `model` is the label of the model that decided; entries saved before the model choice carry `tuned` instead.
 // A demo shop order, or a Bitrefill item bought from the mirror (`seller: 'bitrefill'`). `amount` is micro-units of the paid token as digits:
 // USDC on Arc, or USD₮0 for an order whose `network` is Sepolia (before the move to Arc).
@@ -116,7 +119,15 @@ function cleanPay(p: any): Pay | null {
     ...(p.transaction !== undefined ? { transaction: p.transaction } : {}),
     ...(p.userOperation !== undefined ? { userOperation: p.userOperation } : {}),
     ...(p.confirmed !== undefined ? { confirmed: p.confirmed } : {}), ...(typeof p.gas === 'string' && /^\d+$/.test(p.gas) ? { gas: p.gas } : {}), // display only
-    ...(p.wallet === 'circle' ? { wallet: 'circle' as const } : {}), ...(interrupted !== undefined ? { error: interrupted } : {}) };
+    ...(p.wallet === 'circle' ? { wallet: 'circle' as const } : {}), ...(p.chain === 'base' ? { chain: 'base' as const } : {}),
+    ...(pricedOf(p.pricedAt) ?? {}), ...(interrupted !== undefined ? { error: interrupted } : {}) };
+}
+
+// Display only, so a bad price drops the field, not the record.
+function pricedOf(v: any): { pricedAt: PricedAt } | null {
+  if (!v || typeof v !== 'object' || typeof v.feed !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(v.feed) || typeof v.price !== 'string'
+    || !/^\d+(\.\d+)?$/.test(v.price) || !Number.isInteger(v.publishTime)) return null;
+  return { pricedAt: { feed: v.feed, price: v.price, publishTime: v.publishTime } };
 }
 
 // A missing file is an empty log. A corrupt one is also empty, but says so in `problem`.

@@ -6,7 +6,7 @@ import { Button, Card, LimitRow, LockableScroll, Mark, Panel, Pill, ProgressBar,
 import { color, radius, type } from '../ui/theme';
 import { SMALLEST_BUY, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
 import type { TestFunds } from '../lib/faucet';
-import { AddFunds, ReaderPicker, StrategyPicker } from './Agent';
+import { AddFunds, BuyOnBase, ReaderPicker, StrategyPicker, type BaseSwitch } from './Agent';
 import { Activate, CircleLogin, type useCircleWallet } from './CircleWallet';
 import { short } from './Agent';
 
@@ -14,7 +14,8 @@ const WELCOME = [['Your AI', 'A local AI model running on this phone'], ['Your w
   ['Your data', 'Private to you: the models and your activity stay on this phone']] as const;
 const STEPS = 7;
 
-export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, circle, strategies, setShare, setLimit, setPick, setReceipts, openShortcuts, trySample, finish, addTestFunds }: {
+export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, circle, strategies, setShare, setLimit, setPick, setReceipts, buyOnBase, openShortcuts, trySample, finish, addTestFunds }: {
+  buyOnBase?: BaseSwitch; // undefined until a Base seller is configured
   circle: ReturnType<typeof useCircleWallet>; // the Circle Agent Wallet, logged in at the wallet step
   step: number; setStep(step: number): void; models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean;
   download: { fraction: number | null; loaded: boolean; error: string | null; start(): void; retry(): void };
@@ -112,6 +113,7 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
       <Slider value={strategies.share} onChange={setShare} label="Share of each purchase to invest" />
       <LimitRow label="Max per stock buy" value={strategies.maxBuy} least={SMALLEST_BUY} onChange={micro => setLimit('maxBuy', micro)} />
       <View style={s.cap}><Text style={s.capText}>Each buy is at least <Text style={s.bold}>{limitText(SMALLEST_BUY)}</Text>; a lookup fee is at most 0.01. The limit is optional.</Text></View>
+      {buyOnBase && <BuyOnBase {...buyOnBase} />}
       <View style={s.grow} />
       <Button title="Continue" onPress={() => go(5)} />
     </Page>,

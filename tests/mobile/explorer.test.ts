@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { txUrl } from '../../mobile/lib/explorer.js';
+import { baseTxUrl, txUrl } from '../../mobile/lib/explorer.js';
 
 const HASH = `0x${'ab'.repeat(32)}`;
 
@@ -9,5 +9,11 @@ describe('txUrl', () => {
   });
   it('opens a Sepolia transaction on the bare Etherscan page, whose overview already lists its token transfers', () => {
     expect(txUrl(HASH, false)).toBe(`https://sepolia.etherscan.io/tx/${HASH}`);
+  });
+});
+
+describe('baseTxUrl', () => {
+  it('opens a buy on Base mainnet on Basescan', () => {
+    expect(baseTxUrl(HASH)).toBe(`https://basescan.org/tx/${HASH}`);
   });
 });

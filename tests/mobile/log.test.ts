@@ -69,6 +69,18 @@ describe('parseLog: a record, never a control', () => {
     expect(odd.lookup).toEqual({ state: 'done', fee: '0.01' });
   });
 
+  it('keeps that a buy ran on Base and the Pyth price it used, and drops a bad price or any other chain', () => {
+    const FEED = `0x${'ab'.repeat(32)}`;
+    const priced = { feed: FEED, price: '230.12345', publishTime: 1795530600 };
+    const [base, oddPrice, oddChain] = parseLog(JSON.stringify([
+      decision(1, { pay: { state: 'bought', transaction: '0x1', confirmed: true, wallet: 'circle', chain: 'base', pricedAt: priced } }),
+      decision(2, { pay: { state: 'bought', transaction: '0x2', confirmed: true, chain: 'base', pricedAt: { ...priced, price: 230.1 } } } as never),
+      decision(3, { pay: { state: 'bought', transaction: '0x3', confirmed: true, chain: 'arbitrum', pricedAt: { ...priced, feed: '0x12' } } } as never)])).entries as any[];
+    expect(base.pay).toEqual({ state: 'bought', transaction: '0x1', confirmed: true, wallet: 'circle', chain: 'base', pricedAt: priced });
+    expect(oddPrice.pay).toEqual({ state: 'bought', transaction: '0x2', confirmed: true, chain: 'base' });
+    expect(oddChain.pay).toEqual({ state: 'bought', transaction: '0x3', confirmed: true });
+  });
+
   it('drops malformed entries, keeps the good ones and says how many were dropped', () => {
     const { entries, problem } = parseLog(JSON.stringify([decision(1), { at: 'x' }, { ...decision(2), seconds: 'fast' }, null]));
     expect(entries.map(e => e.at)).toEqual([1]);

@@ -63,6 +63,11 @@ describe('summarise', () => {
     expect(summarise(decision({ company: 'Apple', pay: { state: 'bought', confirmed: false } }))).toEqual({ pill: 'Error', line: 'The buy failed on Arc testnet', company: 'Apple' });
     expect(summarise(decision({ company: 'Apple', pay: { state: 'bought', confirmed: false, userOperation: '0xop' } })).line).toBe('The buy failed on Sepolia');
   });
+  it('says a buy on Base is a tokenised demo index share, and a failed one failed on Base', () => {
+    expect(summarise(decision({ company: 'Apple', pay: { state: 'bought', value: '0.10', confirmed: true, chain: 'base' } })))
+      .toEqual({ pill: 'Bought', line: 'Apple · 0.10 invested · a tokenised demo index share on Base', company: 'Apple' });
+    expect(summarise(decision({ company: 'Apple', pay: { state: 'bought', confirmed: false, chain: 'base' } })).line).toBe('The buy failed on Base');
+  });
   it('falls back to the merchant when a confirmed buy has no company', () => {
     expect(summarise(decision({ merchant: 'GITHUB', pay: { state: 'bought', value: '0.45', confirmed: true } })).line).toBe('GITHUB · 0.45 invested');
   });

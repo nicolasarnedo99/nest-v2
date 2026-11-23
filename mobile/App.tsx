@@ -41,7 +41,7 @@ import { tapFromIntent } from './lib/tap';
 import { removePendingInvocationAsync, useAppIntents, type AppIntentInvocation } from 'expo-app-intents';
 import { createPublicClient, erc20Abi, http, type Address, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { arcTestnet, sepolia } from 'viem/chains';
+import { arcTestnet, base as baseMainnet, sepolia } from 'viem/chains';
 import { color } from './ui/theme';
 import { Sheet } from './ui/kit';
 import { Header } from './screens/Header';
@@ -63,6 +63,7 @@ import { reading, track, type MemoryLog } from './lib/memory';
 import { Chat, EXPIRED, type Ordered, type ShopAgent, type Voice } from './screens/Chat';
 import { readReceiptRemote, lookupOrigin } from './lib/ocr-remote'; // receipt OCR
 import { faucetUrl, requestTestFunds } from './lib/faucet'; // one-tap test funds
+import { baseChainOf, listingFeeds, priceUpdate, pricedAt } from './lib/pyth';
 
 // Each pay step leaves its mark, so a result reads: decided, signed on this phone, bought.
 type Payment = Pay;
@@ -97,6 +98,10 @@ const SDK_MODELS = { QWEN3_5_2B_MULTIMODAL_Q4_K_M, QWEN3_5_0_8B_MULTIMODAL_Q4_K_
 // Read-only on Arc testnet: the wallet balance (portfolio and settings), the base fee before a buy and its receipt after.
 // Each of those reads is tried once more when Arc answers -32014 (retryBusy).
 const arcClient = createPublicClient({ chain: arcTestnet, transport: http('https://rpc.testnet.arc.io', { timeout: 10_000 }) });
+// Stock buys on Base mainnet (real USDC) from the Pyth seller, behind the buyOnBase setting; undefined until the seller is deployed there.
+const BASE = baseChainOf((config as { baseChain?: unknown }).baseChain);
+// Read-only on Base: the wallet's USDC and the company's Pyth feeds before a buy, its PricedAt after.
+const baseClient = createPublicClient({ chain: baseMainnet, transport: http('https://mainnet.base.org', { timeout: 10_000 }) });
 // Read-only on Sepolia: the lookup's ERC-8004 agent (endpoint and payTo) before each lookup; the registry stays there.
 // The agents register v1's URLs; Nest v2 calls the same host under /arc (arcEndpoint), where it pays USDC on Arc.
 // One attempt: viem's default 3 retries would hold the tap queue for ~80 s when the RPC is down.
@@ -167,6 +172,14 @@ export default function App() {
     const next: Strategies = receipts === 'own' ? rest : { ...rest, receipts };
     strategiesNow.current = next; setStrategies(next); save(modelChoice, next);
   };
+  // Off is stored as no field, so a file from before Base reads as off.
+  const setBuyOnBase = (on: boolean) => {
+    const { buyOnBase: _old, ...rest } = strategiesNow.current;
+    const next: Strategies = on ? { ...rest, buyOnBase: true } : rest;
+    strategiesNow.current = next; setStrategies(next); save(modelChoice, next);
+  };
+  // The Settings and Setup switch, shown only once the config names a Base seller.
+  const baseSwitch = BASE ? { on: strategies.buyOnBase === true, set: setBuyOnBase } : undefined;
   // The agent's budget for orders and lookups, read when each one is counted, so a change in Settings applies to the next.
   const agentBudgetNow = () => ({ store: agentStore, cap: agentBudget(strategiesNow.current) });
   const circle = useCircleWallet(); // the Circle Agent Wallet (testnet), when logged in from Setup or Settings
@@ -299,33 +312,48 @@ export default function App() {
   // One attempt, never retried: any step that fails becomes the result's error line.
   // The buy counts toward today's total before signing, and is given back only if
   // it failed before it was handed to the network.
+  // With buyOnBase on (and a Base seller configured), the same buy goes to the Pyth seller on Base mainnet in real USDC, from the
+  // Base session, carrying a Pyth price update; otherwise it is today's Arc testnet buy.
   const pay = async (id: number, company: string, eventId: string, amount: bigint) => {
     const value = formatMicro(amount);
-    setPay(id, { state: 'signing', value });
+    const base = strategiesNow.current.buyOnBase === true ? BASE : undefined;
+    const where = base ? { chain: 'base' as const } : {};
+    setPay(id, { state: 'signing', value, ...where });
     let spent: ReturnType<typeof spend> | undefined;
     try {
-      const session = arcSession();
-      if (!session) throw new Error(`Nothing bought: ${NOT_LOGGED_IN}`);
+      const session = base ? circle.now.current?.base ?? null : arcSession();
+      if (!session) throw new Error(`Nothing bought: ${base ? 'log in to the Base wallet first (Settings, Circle Agent Wallet)' : NOT_LOGGED_IN}`);
       if (Date.now() >= session.expiresAt) throw new Error(`Nothing bought: ${CIRCLE_EXPIRED}`);
+      const chain = base ?? config.chain;
+      const agent = base ? agents.base : agents.arc;
       const buyer = session.address;
       const nowSeconds = Math.floor(Date.now() / 1000);
       // The company id on the configured seller: the index seller's position in brands.json's companies, or the stock seller's (see scripts/stocks.mjs).
+      // The Base seller lists the same ids (contracts/pyth-companies.json).
       const index = config.stocks.indexOf(company);
       if (index < 0) throw new Error(`${company} is not listed on the seller`);
-      const { order, typed } = buildOrder({ chain: config.chain, buyer, company: index, eventId, value: amount, nowSeconds });
-      checkOrder(typed, { buyer, value: amount, chain: config.chain, nowSeconds });
-      // Read before anything is counted or signed, so an unreachable Arc fails the buy cleanly.
-      const balance = await retryBusy(() => arcClient.readContract({ address: config.chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [buyer as `0x${string}`] }));
-      const short = shortfall(balance, amount);
+      const { order, typed } = buildOrder({ chain, buyer, company: index, eventId, value: amount, nowSeconds });
+      checkOrder(typed, { buyer, value: amount, chain, nowSeconds });
+      // Read before anything is counted or signed, so an unreachable chain fails the buy cleanly.
+      const read = { address: chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [buyer as `0x${string}`] } as const;
+      const balance = base ? await baseClient.readContract(read) : await retryBusy(() => arcClient.readContract(read));
+      const short = base ? shortfall(balance, amount, 'Send USDC on Base to the Base wallet') : shortfall(balance, amount);
       if (short) throw new Error(short);
+      // The company's Pyth feeds, from the seller: one it does not list buys nothing.
+      const feeds = base ? await listingFeeds(baseClient, base.seller, index, company) : undefined;
       spent = spend(budget, amount);
-      const signature = await agents.arc.signTypedData({ domain: typed.domain, types: typed.types, primaryType: typed.primaryType, message: typed.message });
+      const signature = await agent.signTypedData({ domain: typed.domain, types: typed.types, primaryType: typed.primaryType, message: typed.message });
       if (typeof signature !== 'string') throw new Error('The wallet returned no signature');
-      setPay(id, { state: 'sending', value });
+      // Fetched last: the seller refuses a price older than its maxAge when the buy lands.
+      const updates = base && feeds ? await priceUpdate(base.prices, feeds) : undefined;
+      setPay(id, { state: 'sending', value, ...where });
       spent.submit();
       // Circle's bundler sends the buy, sponsors its gas and says when it is final.
-      const { hash: transaction } = await agents.arc.call(buyCall(config.chain, order, signature as `0x${string}`));
-      setPay(id, { state: 'bought', value, transaction, confirmed: true, wallet: 'circle' });
+      const { hash: transaction } = await agent.call(buyCall(chain, order, signature as `0x${string}`, updates));
+      // The buy landed either way; a receipt that cannot be read only leaves the price unshown.
+      const priced = base ? await baseClient.waitForTransactionReceipt({ hash: transaction, timeout: 30_000 })
+        .then(receipt => pricedAt(receipt.logs, base.seller, order.orderId), () => null) : null;
+      setPay(id, { state: 'bought', value, transaction, confirmed: true, wallet: 'circle', ...where, ...(priced ? { pricedAt: priced } : {}) });
     } catch (error) {
       spent?.release();
       setPay(id, { state: 'signing', ...lastPay.current.get(id), error: error instanceof Error ? error.message : String(error) });
@@ -813,7 +841,7 @@ export default function App() {
       {!onboarded ? <Setup step={step} setStep={setStep} models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
         download={{ fraction: progress, loaded: ready, error: loadError, start: () => setLoadRequest(n => n + 1), retry: () => setLoadRequest(n => n + 1) }}
         circle={circle}
-        strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} openShortcuts={() => Linking.openURL('shortcuts://')} trySample={trySample} finish={finish} addTestFunds={addTestFunds} /> : <>
+        strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} buyOnBase={baseSwitch} openShortcuts={() => Linking.openURL('shortcuts://')} trySample={trySample} finish={finish} addTestFunds={addTestFunds} /> : <>
       <Pages onDragStart={() => { setSwiping(true); setTimeout(() => setSwiping(false), 1500); }} onPage={page => { setSwiping(false); if (page !== 1) Keyboard.dismiss(); if (page === 0) void readBalance(); moveTour({ page }); }}
         left={<Page title="Portfolio"><Portfolio entries={results} balance={balance} address={arcAddress} walletError={circle.problem} spent={spent} addTestFunds={addTestFunds} /></Page>}
         right={<Page title="Activity"><Activity items={results} logNote={logNote} onOpen={setOpenEntry} /></Page>}
@@ -827,7 +855,7 @@ export default function App() {
       {sheet === null && entry && <EntrySheet item={entry} onClose={() => setOpenEntry(null)} />}{/* from the activity page or a payment message */}
       {sheet === 'settings' && <Sheet title="Settings" onClose={closeSheet}>
         <Agent models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
-          status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts}
+          status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} buyOnBase={baseSwitch}
           onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={arcAddress} addTestFunds={addTestFunds}
           agentLeft={agentLeftToday} circleWallet={<CircleWalletCard {...circle} />} />
       </Sheet>}
