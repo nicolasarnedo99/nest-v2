@@ -1,24 +1,31 @@
 // A Circle Agent Wallet driven from the phone, over the API the Circle CLI 1.4.0 uses: Circle's proxy adds the API key, so the
-// phone holds none. Testnet only. Every signature is a challenge the phone approves with a PIN derived from the user secret Circle
-// returns at login, so the session is the whole credential and lives only in the Keychain. Traced in tasks/circle-agent-wallet-mobile.md.
+// phone holds none. Arc testnet for Nest's payments, Base mainnet (real USDC) for Agentic Reservations. Every signature is a challenge
+// the phone approves with a PIN derived from the user secret Circle returns at login, so the session is the whole credential and
+// lives only in the Keychain. Traced in tasks/circle-agent-wallet-mobile.md.
 import forge from 'node-forge';
 import { gcm } from '@noble/ciphers/aes.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { getTypesForEIP712Domain } from 'viem';
 import type { Signer } from './x402';
 
-export const CIRCLE = 'https://agentic-wallet.circle.com/proxy/test';
-const USDC = '0x3600000000000000000000000000000000000000'; // Arc testnet
+// Circle keeps testnet and mainnet apart: each has its own proxy, login and wallets, so a session belongs to one network.
+export type Network = 'arc' | 'base';
+export const NETWORKS = {
+  arc: { proxy: 'https://agentic-wallet.circle.com/proxy/test', blockchain: 'ARC-TESTNET', usdc: '0x3600000000000000000000000000000000000000' },
+  base: { proxy: 'https://agentic-wallet.circle.com/proxy/live', blockchain: 'BASE', usdc: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' },
+} as const;
+const net = (on: { network?: Network }) => NETWORKS[on.network ?? 'arc']; // sessions saved before Base existed were all Arc testnet
 // The approval's device info is the CLI's own, the only value known to pass; a phone's own values were not tried.
 const DEVICE = { os: { model: '', version: '' }, browser: { model: 'WebSDK', version: '' }, device: { model: 'Desktop', version: '' }, sdk: { model: 'Web', version: '' } };
 
 // The user secret is kept sealed under storageKey, which sits beside it: no protection at rest (the Keychain is that), as in the
 // CLI, but the secret itself never shows up in anything that prints a session.
-export type CircleSession = { deviceId: string; appId: string; userToken: string; encryptionKey: string; encryptedUserSecret: string; storageKey: string;
-  expiresAt: number; walletId: string; address: `0x${string}` };
+export type CircleSession = { network?: Network; deviceId: string; appId: string; userToken: string; encryptionKey: string; encryptedUserSecret: string;
+  storageKey: string; expiresAt: number; walletId: string; address: `0x${string}` };
 export type LoginKeys = { publicKey: string; privateKey: forge.pki.rsa.PrivateKey };
-export type PendingLogin = { email: string; deviceId: string; appId: string; deviceToken: string; deviceEncryptionKey: string; challengeId: string;
+export type PendingLogin = { network: Network; email: string; deviceId: string; appId: string; deviceToken: string; deviceEncryptionKey: string; challengeId: string;
   correlationState: string; factorIndex: number; otpToken: string; otpHead?: string };
+type Who = { network?: Network; appId: string; deviceId: string };
 type Fetch = typeof fetch;
 
 const random = (n: number) => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -47,24 +54,24 @@ class CircleError extends Error {
   constructor(readonly status: number, message: string) { super(message); this.name = 'CircleError'; }
 }
 // Only the status and Circle's own short message are kept: a body could echo credentials.
-async function call(f: Fetch, method: 'GET' | 'POST', path: string, headers: Record<string, string>, body?: string): Promise<any> {
-  const response = await f(`${CIRCLE}${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, ...(body === undefined ? {} : { body }) });
+async function call(f: Fetch, on: { network?: Network }, method: 'GET' | 'POST', path: string, headers: Record<string, string>, body?: string): Promise<any> {
+  const response = await f(`${net(on).proxy}${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, ...(body === undefined ? {} : { body }) });
   const text = await response.text();
   let json: any = {};
   try { json = text ? JSON.parse(text) : {}; } catch { /* not JSON */ }
   if (!response.ok) throw new CircleError(response.status, `Circle ${method} ${path.split('?')[0]} answered ${response.status}${typeof json.message === 'string' ? `: ${json.message.slice(0, 120)}` : ''}`);
   return json;
 }
-const plain = async (f: Fetch, method: 'GET' | 'POST', path: string, token?: string, body?: unknown, headers: Record<string, string> = {}) => {
-  const json = await call(f, method, path, { ...(token ? { 'X-User-Token': token } : {}), ...headers }, body === undefined ? undefined : JSON.stringify(body));
+const plain = async (f: Fetch, on: { network?: Network }, method: 'GET' | 'POST', path: string, token?: string, body?: unknown, headers: Record<string, string> = {}) => {
+  const json = await call(f, on, method, path, { ...(token ? { 'X-User-Token': token } : {}), ...headers }, body === undefined ? undefined : JSON.stringify(body));
   return json.data ?? json;
 };
 // The /sdk/ calls carry the app and device, and an encrypted body both ways (an approval may come back with none).
-async function sdkCall(f: Fetch, who: { appId: string; deviceId: string }, token: string, method: 'GET' | 'POST', path: string, body?: string): Promise<string | undefined> {
-  const json = await call(f, method, path, { 'X-App-Id': who.appId, 'X-Device-Id': who.deviceId, Authorization: `Bearer ${token}`, 'X-User-Token': token }, body);
+async function sdkCall(f: Fetch, who: Who, token: string, method: 'GET' | 'POST', path: string, body?: string): Promise<string | undefined> {
+  const json = await call(f, who, method, path, { 'X-App-Id': who.appId, 'X-Device-Id': who.deviceId, Authorization: `Bearer ${token}`, 'X-User-Token': token }, body);
   return typeof json.data?.encrypt === 'string' ? json.data.encrypt : undefined;
 }
-async function sdk(f: Fetch, who: { appId: string; deviceId: string }, token: string, method: 'GET' | 'POST', path: string, body?: string): Promise<string> {
+async function sdk(f: Fetch, who: Who, token: string, method: 'GET' | 'POST', path: string, body?: string): Promise<string> {
   const encrypted = await sdkCall(f, who, token, method, path, body);
   if (encrypted === undefined) throw new Error(`Circle ${method} ${path} sent no encrypted answer`);
   return encrypted;
@@ -102,25 +109,25 @@ function openEnvelope(envelope: string, privateKey: forge.pki.rsa.PrivateKey): s
 }
 
 // Circle emails the code. Throws, before the code is asked for, at an account the Circle CLI has not set up yet.
-export async function startLogin(email: string, keys: LoginKeys, f: Fetch = fetch): Promise<PendingLogin> {
+export async function startLogin(email: string, keys: LoginKeys, f: Fetch = fetch, network: Network = 'arc'): Promise<PendingLogin> {
   const deviceId = uuid();
-  const device = await plain(f, 'POST', '/v1/w3s/auth/deviceToken', undefined, { idempotencyKey: uuid(), deviceId });
+  const device = await plain(f, { network }, 'POST', '/v1/w3s/auth/deviceToken', undefined, { idempotencyKey: uuid(), deviceId });
   if (typeof device.deviceToken !== 'string' || typeof device.deviceEncryptionKey !== 'string') throw new Error('Circle sent no device credentials');
-  const challenge = await plain(f, 'POST', '/v1/w3s/auth/challenges', device.deviceToken, { idempotencyKey: uuid(), operation: 'login',
+  const challenge = await plain(f, { network }, 'POST', '/v1/w3s/auth/challenges', device.deviceToken, { idempotencyKey: uuid(), operation: 'login',
     registeredFactors: [{ factor: 'email_otp', emailOtp: { destination: email, suite: 'RSA_OAEP_256_A256GCM', publicKey: keys.publicKey } }] });
   // A first login also creates the wallets; that is left to the CLI.
-  if (challenge.operation === 'bootstrap') throw new Error('No agent wallets on this account yet: log in once with the Circle CLI (circle wallet login --testnet), then here');
+  if (challenge.operation === 'bootstrap') throw new Error(`No agent wallets on this account yet: log in once with the Circle CLI (circle wallet login${network === 'arc' ? ' --testnet' : ''}), then here`);
   if (challenge.operation !== 'login' || typeof challenge.challengeId !== 'string' || typeof challenge.correlationState !== 'string')
     throw new Error('Circle answered the login with an unexpected challenge');
-  const { appId } = await plain(f, 'GET', '/config');
+  const { appId } = await plain(f, { network }, 'GET', '/config');
   if (typeof appId !== 'string') throw new Error('Circle sent no app id');
-  const sent = openJson(device.deviceEncryptionKey, await sdk(f, { appId, deviceId }, device.deviceToken, 'GET', `/v1/w3s/sdk/auth/challenges/${challenge.challengeId}`));
+  const sent = openJson(device.deviceEncryptionKey, await sdk(f, { network, appId, deviceId }, device.deviceToken, 'GET', `/v1/w3s/sdk/auth/challenges/${challenge.challengeId}`));
   const factorIndex = Array.isArray(sent.requiredFactors) ? sent.requiredFactors.findIndex((factor: any) => factor?.factor === 'email_otp') : -1;
   const wrapped = sent.requiredFactors?.[factorIndex]?.emailOtpParameters?.encryptedOtpToken;
   if (sent.challengeId !== challenge.challengeId || typeof wrapped !== 'string') throw new Error('Circle sent no email code factor');
   const otpToken = openEnvelope(wrapped, keys.privateKey);
   const otpHead = jwtPayload(otpToken)?.otpHead;
-  return { email, deviceId, appId, deviceToken: device.deviceToken, deviceEncryptionKey: device.deviceEncryptionKey, challengeId: challenge.challengeId,
+  return { network, email, deviceId, appId, deviceToken: device.deviceToken, deviceEncryptionKey: device.deviceEncryptionKey, challengeId: challenge.challengeId,
     correlationState: challenge.correlationState, factorIndex, otpToken, ...(typeof otpHead === 'string' && otpHead.trim() ? { otpHead: otpHead.trim() } : {}) };
 }
 
@@ -156,7 +163,7 @@ export async function finishLogin(pending: PendingLogin, typed: string, f: Fetch
   for (const wait of [0, 400, 1200, 2800]) {
     await new Promise(resolve => setTimeout(resolve, wait));
     try {
-      const state = await plain(f, 'GET', `/v1/w3s/auth/challenges/${pending.challengeId}`, pending.deviceToken, undefined, { 'X-Correlation-State': pending.correlationState });
+      const state = await plain(f, pending, 'GET', `/v1/w3s/auth/challenges/${pending.challengeId}`, pending.deviceToken, undefined, { 'X-Correlation-State': pending.correlationState });
       if (String(state.state).toLowerCase() === 'completed') { confirmed = true; break; }
     } catch (error) {
       if (error instanceof CircleError && error.status < 500) throw error;
@@ -165,17 +172,17 @@ export async function finishLogin(pending: PendingLogin, typed: string, f: Fetch
   if (!confirmed) throw new Error('Circle did not confirm the login');
   const exp = jwtPayload(done.userToken)?.exp;
   if (typeof exp !== 'number') throw new Error('Circle sent a session with no expiry');
-  const { wallets } = await plain(f, 'GET', '/v1/w3s/wallets?pageSize=50&blockchain=ARC-TESTNET', done.userToken);
+  const { wallets } = await plain(f, pending, 'GET', `/v1/w3s/wallets?pageSize=50&blockchain=${net(pending).blockchain}`, done.userToken);
   const wallet = Array.isArray(wallets) ? wallets[0] : undefined;
-  if (typeof wallet?.id !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(String(wallet.address))) throw new Error('No Arc testnet agent wallet on this account');
-  return { deviceId: pending.deviceId, appId: pending.appId, userToken: done.userToken, encryptionKey: done.encryptionKey,
+  if (typeof wallet?.id !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(String(wallet.address))) throw new Error(`No ${net(pending).blockchain} agent wallet on this account`);
+  return { network: pending.network, deviceId: pending.deviceId, appId: pending.appId, userToken: done.userToken, encryptionKey: done.encryptionKey,
     encryptedUserSecret: seal(done.storageKey, bytes(done.userSecret)), storageKey: done.storageKey, expiresAt: exp * 1000, walletId: wallet.id, address: wallet.address };
 }
 
-// USDC on Arc testnet as Circle reports it, a decimal string ("19.99"); "0" when the wallet has none.
+// USDC on the session's network as Circle reports it, a decimal string ("19.99"); "0" when the wallet has none.
 export async function usdcBalance(session: CircleSession, f: Fetch = fetch): Promise<string> {
-  const { tokenBalances } = await plain(f, 'GET', `/v1/w3s/wallets/${session.walletId}/balances`, session.userToken);
-  const usdc = Array.isArray(tokenBalances) ? tokenBalances.find((b: any) => String(b?.token?.tokenAddress).toLowerCase() === USDC) : undefined;
+  const { tokenBalances } = await plain(f, session, 'GET', `/v1/w3s/wallets/${session.walletId}/balances`, session.userToken);
+  const usdc = Array.isArray(tokenBalances) ? tokenBalances.find((b: any) => String(b?.token?.tokenAddress).toLowerCase() === net(session).usdc) : undefined;
   return typeof usdc?.amount === 'string' ? usdc.amount : '0';
 }
 
@@ -212,7 +219,7 @@ export function circleSigner(session: CircleSession, f: Fetch = fetch): Signer {
       if (!primaryType) throw new Error('Circle signs only typed data that names its primary type');
       const data = JSON.stringify({ types: { EIP712Domain: getTypesForEIP712Domain({ domain: domain as never }), ...(types as object) }, primaryType, domain, message },
         (_key, value) => (typeof value === 'bigint' ? value.toString() : value));
-      const { challengeId } = await plain(f, 'POST', '/v1/w3s/user/sign/typedData', session.userToken, { walletId: session.walletId, data });
+      const { challengeId } = await plain(f, session, 'POST', '/v1/w3s/user/sign/typedData', session.userToken, { walletId: session.walletId, data });
       if (typeof challengeId !== 'string') throw new Error('Circle sent no signing challenge');
       const signature = (await approve(f, session, challengeId))?.data?.signature;
       if (typeof signature !== 'string' || !/^0x[0-9a-fA-F]+$/.test(signature)) throw new Error('Circle approved but sent no signature');
@@ -234,15 +241,15 @@ async function poll<T>(ask: () => Promise<T>, done: (answer: T) => boolean, what
 // One contract call from the agent wallet, as a Circle transaction: Circle's bundler sends it (and on Arc testnet sponsored the gas),
 // and the hash comes back only once Circle reports the transaction confirmed.
 export async function circleCall(session: CircleSession, call: { to: string; data: string }, f: Fetch = fetch): Promise<{ transaction: `0x${string}` }> {
-  const { challengeId } = await plain(f, 'POST', '/v1/w3s/user/transactions/contractExecution', session.userToken, { idempotencyKey: uuid(),
-    walletId: session.walletId, sourceAddress: session.address, blockchain: 'ARC-TESTNET', contractAddress: call.to, callData: call.data, feeLevel: 'MEDIUM' });
+  const { challengeId } = await plain(f, session, 'POST', '/v1/w3s/user/transactions/contractExecution', session.userToken, { idempotencyKey: uuid(),
+    walletId: session.walletId, sourceAddress: session.address, blockchain: net(session).blockchain, contractAddress: call.to, callData: call.data, feeLevel: 'MEDIUM' });
   if (typeof challengeId !== 'string') throw new Error('Circle sent no transaction challenge');
   await approve(f, session, challengeId);
-  const { challenge } = await poll(() => plain(f, 'GET', `/v1/w3s/user/challenges/${challengeId}`, session.userToken),
+  const { challenge } = await poll(() => plain(f, session, 'GET', `/v1/w3s/user/challenges/${challengeId}`, session.userToken),
     (answer: any) => ['COMPLETE', 'FAILED', 'EXPIRED'].includes(answer?.challenge?.status), 'the approval');
   const id = challenge.correlationIds?.[0];
   if (challenge.status !== 'COMPLETE' || typeof id !== 'string') throw new Error(`Circle's approval ended ${challenge.status}`);
-  const { transaction } = await poll(() => plain(f, 'GET', `/v1/w3s/transactions/${id}`, session.userToken),
+  const { transaction } = await poll(() => plain(f, session, 'GET', `/v1/w3s/transactions/${id}`, session.userToken),
     (answer: any) => ['CONFIRMED', 'COMPLETE', 'FAILED', 'CANCELLED', 'DENIED'].includes(answer?.transaction?.state), 'the transaction');
   if (transaction.state !== 'CONFIRMED' && transaction.state !== 'COMPLETE')
     throw new Error(`Circle transaction ${transaction.state}${typeof transaction.errorReason === 'string' ? `: ${transaction.errorReason}` : ''}`);

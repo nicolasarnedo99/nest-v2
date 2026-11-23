@@ -7,7 +7,7 @@ import forge from '../../mobile/node_modules/node-forge/lib/index.js'; // the ap
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createLookupApp } from '../../server/lookup.js';
 import type { Store } from '../../mobile/lib/budget.js';
-import { CIRCLE, circleCall, circleSigner, finishLogin, loginKeys, startLogin, usdcBalance, type CircleSession, type LoginKeys } from '../../mobile/lib/circle.js';
+import { NETWORKS, circleCall, circleSigner, finishLogin, loginKeys, startLogin, usdcBalance, type CircleSession, type LoginKeys } from '../../mobile/lib/circle.js';
 import { chainTerms, LookupFailed, paidLookup, type Expected } from '../../mobile/lib/x402.js';
 
 const EMAIL = 'nest@example.com';
@@ -43,7 +43,10 @@ const jwt = (payload: object) => `${[{ alg: 'none' }, payload].map(p => Buffer.f
 const sha256 = (data: string | Buffer, encoding: 'utf8' | 'latin1' = 'utf8') => createHash('sha256').update(data as string, encoding).digest();
 
 const MINED = `0x${'ef'.repeat(32)}`;
-function fakeCircle(operation: 'login' | 'bootstrap' = 'login', transactionOutcome: object = { state: 'CONFIRMED', txHash: MINED }) {
+const BASE_WALLET = { id: 'w-base', address: '0xece745ef9d38a03473a5adafa6b71951170448d4', blockchain: 'BASE' };
+const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+function fakeCircle(operation: 'login' | 'bootstrap' = 'login', transactionOutcome: object = { state: 'CONFIRMED', txHash: MINED }, network: 'arc' | 'base' = 'arc') {
+  const proxy = NETWORKS[network].proxy;
   const device = { token: 'device-token', key: randomBytes(32).toString('base64') };
   const user = { token: jwt({ exp: Math.floor(Date.now() / 1000) + 3600 }), key: randomBytes(32).toString('base64') };
   const otpToken = jwt({ otpHead: HEAD });
@@ -52,9 +55,9 @@ function fakeCircle(operation: 'login' | 'bootstrap' = 'login', transactionOutco
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const fetch = async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = new URL(String(input));
-    expect(String(input).startsWith(`${CIRCLE}/`)).toBe(true);
+    expect(String(input).startsWith(`${proxy}/`)).toBe(true);
     const method = init.method ?? 'GET';
-    const path = url.pathname.slice(new URL(CIRCLE).pathname.length);
+    const path = url.pathname.slice(new URL(proxy).pathname.length);
     const headers = new Headers(init.headers);
     const body = typeof init.body === 'string' ? init.body : '';
     calls.push(`${method} ${path}`);
@@ -97,15 +100,17 @@ function fakeCircle(operation: 'login' | 'bootstrap' = 'login', transactionOutco
         expect(headers.get('x-correlation-state')).toBe('corr-1');
         return json(200, { data: { challengeId: 'auth-1', operation: 'login', state: 'COMPLETED', result: { accountRootId: 'root-1' } } });
       case 'GET /v1/w3s/wallets':
-        asUser(); expect(url.searchParams.get('blockchain')).toBe('ARC-TESTNET');
-        return json(200, { data: { wallets: [WALLET] } });
+        asUser(); expect(url.searchParams.get('blockchain')).toBe(NETWORKS[network].blockchain);
+        return json(200, { data: { wallets: [network === 'base' ? BASE_WALLET : WALLET] } });
       case 'GET /v1/w3s/wallets/w-arc/balances':
+      case 'GET /v1/w3s/wallets/w-base/balances': // both USDCs, so only the token address picks the right one
         asUser();
         return json(200, { data: { tokenBalances: [{ amount: '1.5', token: { symbol: 'EURC', tokenAddress: '0xbEf5f6d51CB62b58e6A8f77868681825C6fe21c1' } },
+          { amount: '0.99', token: { symbol: 'USDC', tokenAddress: BASE_USDC, decimals: 6, blockchain: 'BASE' } },
           { amount: '19.99', token: { symbol: 'USDC', tokenAddress: TOKEN, decimals: 6, blockchain: 'ARC-TESTNET' } }] } });
       case 'POST /v1/w3s/user/sign/typedData': {
         asUser(); const { walletId, data } = JSON.parse(body);
-        expect(walletId).toBe('w-arc');
+        expect(walletId).toBe(network === 'base' ? 'w-base' : 'w-arc');
         seen.typedData = JSON.parse(data);
         return json(200, { data: { challengeId: 'sig-1' } });
       }
@@ -195,6 +200,24 @@ describe('circleCall', () => {
     const circle = fakeCircle('login', { state: 'FAILED', errorReason: 'EXECUTION_REVERTED', txHash: MINED });
     const session = await finishLogin(await startLogin(EMAIL, keys, circle.fetch), CODE, circle.fetch);
     await expect(circleCall(session, { to: SELLER, data: '0xabcdef' }, circle.fetch)).rejects.toThrow('Circle transaction FAILED: EXECUTION_REVERTED');
+  });
+});
+
+describe('Base mainnet', () => {
+  it("logs in through Circle's live proxy, finds the BASE wallet, reads Base USDC, and signs there", async () => {
+    const circle = fakeCircle('login', undefined, 'base');
+    const session = await finishLogin(await startLogin(EMAIL, keys, circle.fetch, 'base'), CODE, circle.fetch);
+    expect(session).toMatchObject({ network: 'base', walletId: 'w-base', address: BASE_WALLET.address });
+    expect(await usdcBalance(session, circle.fetch)).toBe('0.99');
+    const signature = await circleSigner(session, circle.fetch).signTypedData({ domain: { name: 'USD Coin', version: '2', chainId: 8453, verifyingContract: BASE_USDC },
+      types: { TransferWithAuthorization: [{ name: 'from', type: 'address' }] }, primaryType: 'TransferWithAuthorization', message: { from: BASE_WALLET.address } });
+    expect(signature).toBe(SIGNATURE);
+    expect(circle.seen.typedData.domain.chainId).toBe(8453);
+  });
+  it('keeps a session saved before networks existed on Arc testnet', async () => {
+    const circle = fakeCircle();
+    const { network: _none, ...saved } = await finishLogin(await startLogin(EMAIL, keys, circle.fetch), CODE, circle.fetch);
+    expect(await usdcBalance(saved as CircleSession, circle.fetch)).toBe('19.99'); // the fake only answers on the testnet proxy
   });
 });
 
