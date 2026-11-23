@@ -105,12 +105,13 @@ describe('parseSettings: the optional limits', () => {
     expect(read({ share: 25, maxBuy: '1500000', maxOrder: '20000000' }).strategies).toEqual({ share: 25, maxBuy: '1500000', maxOrder: '20000000' });
   });
   it('reads an invalid limit as no limit and says so, keeping the rest', () => {
-    for (const bad of ['0', '-5', '1.5', '1234', 5, 'abc', '50000']) { // 50000 is under the 0.10 minimum buy
+    for (const bad of ['0', '-5', '1.5', '1234', 5, 'abc', '5000']) { // 5000 is half a cent
       const file = read({ share: 25, maxBuy: bad });
       expect(file.strategies).toEqual({ share: 25 });
       expect(file.problem).toMatch(/limit/);
     }
     expect(read({ share: 25, maxOrder: '1234' }).problem).toMatch(/limit/);
+    expect(read({ share: 25, maxBuy: '50000' }).strategies).toEqual({ share: 25, maxBuy: '50000' }); // a max of 0.05 per buy is allowed
   });
   it('turns typed text into a limit only when positive with at most 2 decimals', () => {
     expect(limitFromText('1.5')).toBe('1500000');

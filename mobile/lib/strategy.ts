@@ -1,8 +1,8 @@
-// How much a purchase invests: the chosen share of it, at least 0.10, at most the user's max per buy when one is set. Null means do not buy: the share is 0%
+// How much a purchase invests: the chosen share of it, at least 0.01, at most the user's max per buy when one is set. Null means do not buy: the share is 0%
 // or the amount could not be read.
-import { MINIMUM_BUY, displayDigits, formatMicro, parseAmount } from '../../server/money';
+import { displayDigits, formatMicro, parseAmount } from '../../server/money';
 
-import type { Strategies } from './settings';
+import { SMALLEST_BUY, type Strategies } from './settings';
 
 export function amountFor(strategies: Strategies, amountText: string): bigint | null {
   if (strategies.share <= 0) return null;
@@ -10,7 +10,7 @@ export function amountFor(strategies: Strategies, amountText: string): bigint | 
   try { purchase = parseAmount(displayDigits(amountText)); } catch { return null; }
   // shortcut: treats AED/EUR amounts as USD, add a rate table when amounts must be right
   const part = purchase * BigInt(strategies.share) / 100n;
-  const amount = part < MINIMUM_BUY ? MINIMUM_BUY : part;
+  const amount = part < SMALLEST_BUY ? SMALLEST_BUY : part;
   return strategies.maxBuy !== undefined && amount > BigInt(strategies.maxBuy) ? BigInt(strategies.maxBuy) : amount;
 }
 

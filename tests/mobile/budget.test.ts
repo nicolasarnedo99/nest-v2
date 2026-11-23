@@ -49,8 +49,9 @@ describe('spend: no daily cap, per-buy and fee bounds only', () => {
     expect(spentToday(store, nextDay)).toBe(1_000_000n);
   });
 
-  it('keeps each buy at or above 0.10, with no maximum', () => {
-    expect(() => spend(memory(), 99999n, morning)).toThrow();
+  it('keeps each buy at or above 0.01, with no maximum', () => {
+    expect(() => spend(memory(), 9999n, morning)).toThrow();
+    expect(() => spend(memory(), 10000n, morning)).not.toThrow();
     expect(() => spend(memory(), 50_000_000n, morning)).not.toThrow();
     expect(() => spend(memory(), 100000n, morning)).not.toThrow();
   });
@@ -69,7 +70,7 @@ describe('spend: no daily cap, per-buy and fee bounds only', () => {
     const store = memory();
     expect(() => spend(store, 10001n, morning, 'fee')).toThrow('fee');
     expect(() => spend(store, 0n, morning, 'fee')).toThrow('fee');
-    expect(() => spend(store, 10000n, morning)).toThrow('at least 0.10');
+    expect(() => spend(store, 9999n, morning)).toThrow('at least 0.01');
   });
   it('releases an unsigned fee and keeps a signed one', () => {
     const store = memory();

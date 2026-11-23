@@ -4,11 +4,10 @@ import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions, Pressable } from 'react-native';
 import { Button, Card, LimitRow, LockableScroll, Mark, Panel, Pill, ProgressBar, Slider } from '../ui/kit';
 import { color, radius, type } from '../ui/theme';
-import type { MODELS, ModelId, PickId, ReaderId, Strategies } from '../lib/settings';
+import { SMALLEST_BUY, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
 import type { TestFunds } from '../lib/faucet';
 import { AddFunds, ReaderPicker, StrategyPicker } from './Agent';
 import { CircleLogin, type useCircleWallet } from './CircleWallet';
-import { MINIMUM_BUY } from '../../server/money';
 import { short } from './Agent';
 
 const WELCOME = [['Your AI', 'A local AI model running on this phone'], ['Your wallet', 'A Circle Agent Wallet: Circle signs, this phone approves'],
@@ -110,8 +109,8 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
       <Heading title="How much should it invest?">When you pay, Nest buys a slice of the company you paid, or of the listed leader of its category when that company isn't listed.</Heading>
       <Text style={s.share}>{strategies.share === 0 ? 'Investing is off' : `${strategies.share}% of each purchase`}</Text>
       <Slider value={strategies.share} onChange={setShare} label="Share of each purchase to invest" />
-      <LimitRow label="Max per stock buy" value={strategies.maxBuy} least={MINIMUM_BUY} onChange={micro => setLimit('maxBuy', micro)} />
-      <View style={s.cap}><Text style={s.capText}>Each buy is at least <Text style={s.bold}>0.10</Text>; a lookup fee is at most 0.01. The limit is optional.</Text></View>
+      <LimitRow label="Max per stock buy" value={strategies.maxBuy} least={SMALLEST_BUY} onChange={micro => setLimit('maxBuy', micro)} />
+      <View style={s.cap}><Text style={s.capText}>Each buy is at least <Text style={s.bold}>{limitText(SMALLEST_BUY)}</Text>; a lookup fee is at most 0.01. The limit is optional.</Text></View>
       <View style={s.grow} />
       <Button title="Continue" onPress={() => go(5)} />
     </Page>,

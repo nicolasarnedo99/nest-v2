@@ -2,8 +2,9 @@
 // as soon as it is sent, and is given back only if sending failed outright.
 // Savings buys have no daily cap, only a per-buy minimum and a fee bound; shopping orders are not counted here.
 // The chat agent's daily budget (orders and lookups) is counted the same way, in its own file (agentSpend).
-import { MINIMUM_BUY, madridDay } from '../../server/money';
+import { madridDay } from '../../server/money';
 import { money } from './holdings';
+import { SMALLEST_BUY } from './settings';
 
 export type Store = { read(): string | null; write(text: string): void };
 
@@ -19,8 +20,8 @@ export const MAX_FEE = 10_000n; // 0.01 USDC
 
 // Counts a buy or a lookup fee of `amount` toward today's total. `release` gives it back, until `submit` marks it handed to the bundler.
 export function spend(store: Store, amount: bigint, now = new Date(), kind: 'buy' | 'fee' = 'buy'): { submit(): void; release(): void } {
-  if (kind === 'fee' ? amount <= 0n || amount > MAX_FEE : amount < MINIMUM_BUY)
-    throw new Error(kind === 'fee' ? 'Each lookup fee must be above 0 and at most 0.01' : 'Each buy must be at least 0.10');
+  if (kind === 'fee' ? amount <= 0n || amount > MAX_FEE : amount < SMALLEST_BUY)
+    throw new Error(kind === 'fee' ? 'Each lookup fee must be above 0 and at most 0.01' : `Each buy must be at least ${money(SMALLEST_BUY)}`);
   return count(store, amount, now);
 }
 

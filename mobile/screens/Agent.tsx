@@ -4,8 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, LimitRow, Slider } from '../ui/kit';
 import { color, radius, space, type } from '../ui/theme';
-import { DEFAULT_MAX_DAY, PICKS, READERS, agentBudget, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
-import { MINIMUM_BUY } from '../../server/money';
+import { DEFAULT_MAX_DAY, PICKS, READERS, SMALLEST_BUY, agentBudget, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
 import { money } from '../lib/holdings';
 import { gb, type MemoryLog } from '../lib/memory';
 import { txUrl } from '../lib/explorer';
@@ -136,8 +135,8 @@ export function Agent({ models, modelChoice, choose, choiceDisabled, status, str
           <Text style={s.label}>Saving</Text>
           <Text style={s.value}>Invest {strategies.share}% of what I buy</Text>
           <Slider value={strategies.share} onChange={setShare} label="Share of each purchase to invest" />
-          <Text style={s.small}>Chat orders invest too. At least 0.10 a buy.</Text>
-          <LimitRow label="Max per stock buy" value={strategies.maxBuy} least={MINIMUM_BUY} onChange={micro => setLimit('maxBuy', micro)} />
+          <Text style={s.small}>Chat orders invest too. At least {limitText(SMALLEST_BUY)} a buy.</Text>
+          <LimitRow label="Max per stock buy" value={strategies.maxBuy} least={SMALLEST_BUY} onChange={micro => setLimit('maxBuy', micro)} />
           <LimitRow label="Max per purchase" value={strategies.maxOrder} onChange={micro => setLimit('maxOrder', micro)} />
           <AgentBudgetRow strategies={strategies} setLimit={setLimit} left={agentLeft} />
         </View>

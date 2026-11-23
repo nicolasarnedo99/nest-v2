@@ -4,13 +4,14 @@ import { amountFor, amountForOrder } from '../../mobile/lib/strategy.js';
 const share = (n: number) => ({ share: n });
 
 describe('amountFor: how much a purchase invests', () => {
-  it('invests the chosen share of the purchase, lifted to a 0.10 minimum, with no maximum', () => {
+  it('invests the chosen share of the purchase, lifted to a 0.01 minimum, with no maximum', () => {
     expect(amountFor(share(10), '4.50')).toBe(450_000n);
-    expect(amountFor(share(10), '0.50')).toBe(100_000n);
+    expect(amountFor(share(10), '0.50')).toBe(50_000n); // a few cents is a real buy: the seller has no minimum
     expect(amountFor(share(10), '250.00')).toBe(25_000_000n);
     expect(amountFor(share(20), '11.20')).toBe(2_240_000n);
     expect(amountFor(share(100), '50.00')).toBe(50_000_000n); // all of it, however large
-    expect(amountFor(share(1), '4.50')).toBe(100_000n); // 0.045 rounds up to the 0.10 minimum
+    expect(amountFor(share(1), '4.50')).toBe(45_000n);
+    expect(amountFor(share(1), '0.50')).toBe(10_000n); // 0.005 is lifted to the 0.01 minimum
   });
 
   it('buys nothing at 0%', () => {
@@ -49,8 +50,9 @@ describe('amountFor: the optional max per stock buy', () => {
     expect(amountFor({ share: 20, maxBuy: '2240000' }, '11.20')).toBe(2_240_000n); // at the max is allowed
     expect(amountFor({ share: 20, maxBuy: '3000000' }, '11.20')).toBe(2_240_000n);
   });
-  it('keeps the 0.10 minimum, and caps an order the same way', () => {
-    expect(amountFor({ share: 1, maxBuy: '100000' }, '4.50')).toBe(100_000n);
+  it('keeps the 0.01 minimum under a max of a few cents, and caps an order the same way', () => {
+    expect(amountFor({ share: 10, maxBuy: '50000' }, '4.50')).toBe(50_000n);
+    expect(amountFor({ share: 1, maxBuy: '50000' }, '0.50')).toBe(10_000n);
     expect(amountForOrder({ share: 50, maxBuy: '1500000' }, '10000000')).toBe(1_500_000n);
   });
 });

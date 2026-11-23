@@ -14,7 +14,9 @@ const RENAMED: Record<string, string> = { 'qwen3-1.7b-tuned': 'qwen3.5-2b-tuned'
 export type ModelId = typeof MODELS[number]['id'];
 export const DEFAULT_MODEL: ModelId = MODELS[0].id;
 
-import { MINIMUM_BUY } from '../../server/money';
+// The smallest stock buy the phone makes: the seller has no minimum and its shares carry 18 decimals, so a cent still mints shares.
+// The Mac pipeline in server/ keeps its own 0.10 (MINIMUM_BUY).
+export const SMALLEST_BUY = 10_000n; // 0.01 USDC
 
 // The share of each purchase that is invested, in whole percent from 0 (off) to 100. The two limits are optional, absent means no
 // limit, and are micro-units as digits: `maxBuy` caps one stock buy, `maxOrder` caps one chat order.
@@ -69,7 +71,7 @@ export function parseSettings(text: string | null): Settings {
   if (file?.strategies === undefined) return { model: model.id, strategies: DEFAULT_STRATEGIES, onboarded };
   const fields = (file.strategies ?? {}) as Record<string, unknown>;
   const { share, invest, roundUp } = fields;
-  const maxBuy = readLimit(fields.maxBuy, MINIMUM_BUY), maxOrder = readLimit(fields.maxOrder, 0n), maxDay = readLimit(fields.maxDay, 0n);
+  const maxBuy = readLimit(fields.maxBuy, SMALLEST_BUY), maxOrder = readLimit(fields.maxOrder, 0n), maxDay = readLimit(fields.maxDay, 0n);
   const pick = PICKS.find(p => p.id !== 'leader' && p.id === fields.pick)?.id as Strategies['pick']; // an unknown one reads as the leader
   const receipts = READERS.find(r => r.id !== 'own' && r.id === fields.receipts)?.id as Strategies['receipts']; // unknown reads as your own computer
   const limits = { ...(typeof maxBuy === 'string' && maxBuy !== 'bad' ? { maxBuy } : {}), ...(typeof maxOrder === 'string' && maxOrder !== 'bad' ? { maxOrder } : {}),
