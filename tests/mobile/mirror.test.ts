@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { parseDetail } from '../../server/bitrefill.js';
 import { createMirrorApp, mirrorTerms } from '../../server/mirror.js';
-import { OrderFailed, walletSigner } from '../../mobile/lib/x402.js';
+import { OrderFailed } from '../../mobile/lib/x402.js';
 import { bitrefillSearches, mirrorOrderUrl, packageLabel, paidMirrorOrder, parseMirrorOrder, parseMirrorQuote, quoteMirror } from '../../mobile/lib/mirror.js';
 import type { Intent } from '../../mobile/lib/chat.js';
 
@@ -33,8 +33,8 @@ async function startMirror() {
   const { port } = server.address() as { port: number };
   return { base: `http://127.0.0.1:${port}/mirror/bitrefill`, calls, stop: () => new Promise(done => { server.closeAllConnections(); server.close(done); }) };
 }
-const payer = () => { const a = privateKeyToAccount(generatePrivateKey()); const signer = { signs: 0, ...walletSigner(a.address, d => {
-  signer.signs++; return a.signTypedData({ ...d, primaryType: 'TransferWithAuthorization' } as never); }) }; return signer; };
+const payer = () => { const a = privateKeyToAccount(generatePrivateKey()); const signer = { signs: 0, address: a.address, signTypedData: (d: unknown) => {
+  signer.signs++; return a.signTypedData(d as never); } }; return signer; };
 
 describe('the Bitrefill mirror, end to end', () => {
   it('quotes the chosen package, then pays exactly that amount in USDC on Arc testnet', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeFunctionData, encodeAbiParameters, keccak256, parseAbi, type Address, type Hex } from 'viem';
 import { orderIdFor, orderNonce, receiveAuthorization } from '../../server/authorization.js';
-import { buildOrder, buyCall, buyFees, onSeller, shortfall } from '../../mobile/lib/order.js';
+import { buildOrder, buyCall, onSeller, shortfall } from '../../mobile/lib/order.js';
 import config from '../../mobile/turtle.config.json';
 import { checkOrder } from '../../mobile/lib/pay.js';
 
@@ -50,23 +50,14 @@ describe('buildOrder: the phone builds the order the Mac used to build', () => {
 });
 
 // Seen on the phone, 21 Nov 2026: a 9.66 USDC buy from a 5 USDC wallet failed with the raw "transfer amount exceeds balance".
-describe('shortfall: say plainly when the wallet cannot pay a buy and its gas', () => {
-  const GAS = 40_000_000_000n * 200_000n; // 40 gwei × 200k gas = 0.008 USDC (18 decimals on Arc)
-  it('refuses before signing when the balance is under the buy plus its most gas', () => {
-    expect(shortfall(5_000_000n, 9_660_000n, GAS)).toBe('Not enough USDC: this buy needs 9.66 plus gas, the wallet has 5.00. Add test funds in Portfolio. Nothing was bought');
-    expect(shortfall(9_660_000n, 9_660_000n, GAS)).toMatch(/^Not enough USDC/); // the exact amount leaves nothing for gas
+// Circle sponsors the gas, so only the buy itself must fit in the wallet.
+describe('shortfall: say plainly when the wallet cannot pay a buy', () => {
+  it('refuses before signing when the balance is under the buy', () => {
+    expect(shortfall(5_000_000n, 9_660_000n)).toBe('Not enough USDC: this buy needs 9.66, the wallet has 5.00. Add test funds in Portfolio. Nothing was bought');
+    expect(shortfall(9_659_999n, 9_660_000n)).toMatch(/^Not enough USDC/);
   });
-  it('lets the buy through when buy and gas fit', () => {
-    expect(shortfall(9_668_000n, 9_660_000n, GAS)).toBeNull();
-  });
-});
-
-describe('buyFees: the gas price Arc keeps', () => {
-  // Arc drops a transaction under its 20 gwei base-fee floor without an error, so the fee is never left to an estimate.
-  it('offers twice the base fee, never under 40 gwei, and no tip; strings, since it crosses into the worklet as JSON', () => {
-    expect(buyFees(20_000_000_000n)).toEqual({ maxFeePerGas: '40000000000', maxPriorityFeePerGas: '0' });
-    expect(buyFees(0n).maxFeePerGas).toBe('40000000000');
-    expect(buyFees(30_000_000_000n).maxFeePerGas).toBe('60000000000');
+  it('lets the buy through when it fits exactly, since no gas comes out of the wallet', () => {
+    expect(shortfall(9_660_000n, 9_660_000n)).toBeNull();
   });
 });
 

@@ -31,22 +31,13 @@ export function buildOrder(input: { chain: Chain; buyer: string; company: number
   return { order, typed };
 }
 
-// Arc drops a transaction under its 20 gwei base-fee floor without an error, so the fee is set here, never estimated.
-// Strings, like the call's value: they cross into the wallet's worklet as JSON.
-const ARC_MIN_FEE = 40_000_000_000n;
-export const buyFees = (baseFee: bigint) => ({ maxFeePerGas: (2n * baseFee > ARC_MIN_FEE ? 2n * baseFee : ARC_MIN_FEE).toString(), maxPriorityFeePerGas: '0' });
-
-// The one call the phone's account runs: the seller pulls the signed payment and mints the shares.
+// The one call the agent wallet makes, through Circle: the seller pulls the signed payment and mints the shares.
 export const buyCall = (chain: Chain, order: Order, signature: Hex) => ({ to: chain.seller, value: '0',
   data: encodeFunctionData({ abi: chain.sellerKind === 'index' ? indexSellerAbi : stockSellerAbi, functionName: 'buy', args: [order, signature] }) });
 
-// The gas a buy may use at most, for the balance check: well above the ~120k an index-seller buy takes.
-export const BUY_GAS_LIMIT = 200_000n;
-
-// Why the wallet cannot pay a buy and its most gas, or null. Balance and amount are USDC with 6 decimals; gas is Arc's native
-// USDC with 18, rounded up to 6. Checked before signing, so an empty wallet says so instead of the token's raw revert.
-export function shortfall(balance: bigint, amount: bigint, maxGas: bigint): string | null {
-  const gas = (maxGas + 999_999_999_999n) / 1_000_000_000_000n;
-  if (balance >= amount + gas) return null;
-  return `Not enough USDC: this buy needs ${money(amount)} plus gas, the wallet has ${money(balance)}. Add test funds in Portfolio. Nothing was bought`;
+// Why the wallet cannot pay a buy, or null; USDC with 6 decimals. Circle sponsors the gas, so only the buy must fit.
+// Checked before signing, so an empty wallet says so instead of the token's raw revert.
+export function shortfall(balance: bigint, amount: bigint): string | null {
+  if (balance >= amount) return null;
+  return `Not enough USDC: this buy needs ${money(amount)}, the wallet has ${money(balance)}. Add test funds in Portfolio. Nothing was bought`;
 }

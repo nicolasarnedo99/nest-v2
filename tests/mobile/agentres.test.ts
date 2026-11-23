@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AGENTRES, discoveryUrl, isRestaurantSearch, paidDiscovery, parseRestaurants } from '../../mobile/lib/agentres.js';
-import { checkRequirement, walletSigner } from '../../mobile/lib/x402.js';
+import { checkRequirement } from '../../mobile/lib/x402.js';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
 // The 402 agentres.dev answered on 22 Nov 2026 for GET /api/discover/restaurants (Base leg of `accepts`).
@@ -55,7 +55,7 @@ describe('Agentic Reservations: the one marketplace service Nest pays, in real U
     }) as unknown as typeof globalThis.fetch;
     const signed: unknown[] = [];
     const a = privateKeyToAccount(generatePrivateKey());
-    const signer = walletSigner(a.address, d => { signed.push(d); return a.signTypedData({ ...d, primaryType: 'TransferWithAuthorization' } as never); });
+    const signer = { address: a.address, signTypedData: (d: unknown) => { signed.push(d); return a.signTypedData(d as never); } };
     const found = await paidDiscovery({ search: 'restaurant west village', signer, fetch });
     expect(found).toEqual({ restaurants: [expect.objectContaining({ name: 'Via Carota' })], amount: 10_000n, transaction: tx });
     expect(signed).toHaveLength(1);

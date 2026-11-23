@@ -5,7 +5,7 @@ import { privateKeyToAccount, generatePrivateKey } from 'viem/accounts';
 import { createLookupApp } from '../../server/lookup.js';
 import { madridDay } from '../../server/money.js';
 import type { Store } from '../../mobile/lib/budget.js';
-import { chainTerms, checkRequirement, LookupFailed, paidLookup, walletSigner, type Expected } from '../../mobile/lib/x402.js';
+import { chainTerms, checkRequirement, LookupFailed, paidLookup, type Expected } from '../../mobile/lib/x402.js';
 
 const memory = (): Store & { text: string | null } => {
   const store = { text: null as string | null, read: () => store.text, write: (text: string) => { store.text = text; } };
@@ -69,20 +69,9 @@ describe('checkRequirement', () => {
   });
 });
 
-describe('walletSigner', () => {
-  it('hands the wallet strings, not BigInts, and drops primaryType', async () => {
-    let seen: any;
-    const signer = walletSigner(PAY_TO, async data => { seen = data; return '0xsig'; });
-    await signer.signTypedData({ domain: { chainId: 11155111 }, types: {}, primaryType: 'TransferWithAuthorization',
-      message: { value: 10000n, validAfter: 0n, validBefore: 99n, nonce: '0x01' } });
-    expect(seen.message).toEqual({ value: '10000', validAfter: '0', validBefore: '99', nonce: '0x01' });
-    expect(JSON.stringify(seen)).not.toContain('primaryType');
-  });
-});
-
 describe('paidLookup', () => {
   const payer = () => { const a = privateKeyToAccount(generatePrivateKey());
-    return walletSigner(a.address, d => a.signTypedData({ ...d, primaryType: 'TransferWithAuthorization' } as never)); };
+    return { address: a.address, signTypedData: (d: unknown) => a.signTypedData(d as never) }; };
   it('pays 0.01, counts it, and returns the answer and settlement', async () => {
     const s = await start(); const budget = memory();
     try {
@@ -251,8 +240,8 @@ describe('paidOrder', () => {
       stop: () => new Promise(done => { server.closeAllConnections(); server.close(done); }) };
   }
   // Counts every signature, so a refusal can prove nothing was signed.
-  const payer = () => { const a = privateKeyToAccount(generatePrivateKey()); const signer = { signs: 0, ...walletSigner(a.address, d => {
-    signer.signs++; return a.signTypedData({ ...d, primaryType: 'TransferWithAuthorization' } as never); }) }; return signer; };
+  const payer = () => { const a = privateKeyToAccount(generatePrivateKey()); const signer = { signs: 0, address: a.address, signTypedData: (d: unknown) => {
+    signer.signs++; return a.signTypedData(d as never); } }; return signer; };
   const pinned = (amount: bigint) => ({ ...expected, maxAmount: amount, payTo: PAY_TO });
 
   it('pays exactly the quoted amount, and returns the order', async () => {

@@ -76,7 +76,7 @@ function ModelPicker({ models, modelChoice, choose, disabled }: { models: typeof
   );
 }
 
-const WHERE = [['Model', 'On this phone'], ['Merchant match', 'On this phone, against an S&P 500 brand table'], ['Receipts', "On a MacBook, through Nest's server"], ['Wallet key', "In this phone's Keychain"], ['Activity', 'On this phone'],
+const WHERE = [['Model', 'On this phone'], ['Merchant match', 'On this phone, against an S&P 500 brand table'], ['Receipts', "On a MacBook, through Nest's server"], ['Wallet', 'Circle Agent Wallet: key shares with Circle, session in this Keychain'], ['Activity', 'On this phone'],
   ['Lookups', 'Paid over x402 to the lookup service']] as const;
 // Who reads receipt photos, one tap to choose, like the strategy.
 export function ReaderPicker({ receipts = 'own', setReceipts, withOff = true }: { receipts?: ReaderId; setReceipts(id: ReaderId): void; withOff?: boolean }) {
@@ -87,22 +87,6 @@ export function ReaderPicker({ receipts = 'own', setReceipts, withOff = true }: 
           style={[s.pickerRow, i > 0 && s.pickerOption]}>
           <View style={s.pickerName}><Text style={s.value}>{r.name}</Text><Text style={s.small}>{r.detail}</Text></View>
           {r.id === receipts && <Text style={s.chevron}>✓</Text>}
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-// Which wallet pays on Arc, chosen in Setup's wallet step: this phone's own, or the Circle Agent Wallet.
-const WALLETS = [{ id: 'phone', name: "This phone's wallet", detail: 'A key made and kept on this phone' },
-  { id: 'circle', name: 'Circle Agent Wallet', detail: 'Log in with your email: Circle signs, this phone approves each payment' }] as const;
-export function WalletPicker({ kind, choose }: { kind: 'phone' | 'circle'; choose(kind: 'phone' | 'circle'): void }) {
-  return (
-    <View style={s.picker}>
-      {WALLETS.map((w, i) => (
-        <Pressable key={w.id} accessibilityRole="radio" accessibilityState={{ selected: w.id === kind }} onPress={() => choose(w.id)}
-          style={[s.pickerRow, i > 0 && s.pickerOption]}>
-          <View style={s.pickerName}><Text style={s.value}>{w.name}</Text><Text style={s.small}>{w.detail}</Text></View>
-          {w.id === kind && <Text style={s.chevron}>✓</Text>}
         </Pressable>
       ))}
     </View>
@@ -133,7 +117,7 @@ function AgentBudgetRow({ strategies, setLimit, left }: { strategies: Strategies
 
 export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds, circleWallet }: {
   models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null; addTestFunds(): Promise<TestFunds>;
-  circleWallet?: ReactNode; // the Circle Agent Wallet box (testnet), shown under this phone's own wallet
+  circleWallet?: ReactNode; // the Circle Agent Wallet box: login, balance, Base and Log out, under the wallet's address and test funds
   strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void;
   onReplaySetup(): void; onClearChat(): void; onStartOver(): Promise<void>; memory: MemoryLog | null;
 }) {
@@ -177,7 +161,7 @@ export function Agent({ models, modelChoice, choose, choiceDisabled, status, str
       <Card>
         <View style={[s.row, s.last]}>
           <Text style={s.label}>Wallet · Arc testnet</Text>
-          <Text style={s.value}>{address ? short(address) : 'Opening the wallet…'}</Text>
+          <Text style={s.value}>{address ? short(address) : 'Not logged in yet'}</Text>
           {address && <AddFunds address={address} add={addTestFunds} />}
         </View>
       </Card>
@@ -246,14 +230,14 @@ function DeveloperOptions({ children }: { children: ReactNode }) {
   </>;
 }
 
-// Two taps, like Clear chat: the second deletes the wallet's key, so its test funds and holdings can't be reached again.
+// Two taps, like Clear chat: the second logs out of Circle and deletes this phone's activity. The wallet and its funds stay with Circle.
 function StartOver({ onStartOver }: { onStartOver(): Promise<void> }) {
   const [state, setState] = useState<'idle' | 'sure' | 'deleting'>('idle');
   const [error, setError] = useState<string | null>(null);
   const run = () => { setState('deleting'); setError(null);
     onStartOver().catch(e => { setState('idle'); setError(e instanceof Error ? e.message : String(e)); }); };
   return <>
-    <Button kind="secondary" title={state === 'sure' ? "Tap again to delete this wallet's key, activity and chat" : state === 'deleting' ? 'Deleting…' : 'Start over with a new wallet'}
+    <Button kind="secondary" title={state === 'sure' ? "Tap again to log out and delete this phone's activity and chat" : state === 'deleting' ? 'Deleting…' : 'Start over'}
       disabled={state === 'deleting'} onPress={() => { if (state === 'sure') run(); else setState('sure'); }} />
     {error && <Text style={s.small}>{error}</Text>}
   </>;

@@ -1,4 +1,4 @@
-// Paying for a resource over x402 from the phone: the official client runs in RN JS, the WDK wallet only signs. Checked before signing, counted toward today's total once signed.
+// Paying for a resource over x402 from the phone: the official client runs in RN JS, the Circle Agent Wallet only signs. Checked before signing, counted toward today's total once signed.
 import { x402Client, x402HTTPClient } from '@x402/core/client';
 import { registerExactEvmScheme } from '@x402/evm/exact/client';
 import { agentSpend, spend, type Store } from './budget';
@@ -35,20 +35,6 @@ export type Signer = {
   address: `0x${string}`;
   signTypedData(data: { domain: unknown; types: unknown; primaryType?: string; message: Record<string, unknown> }): Promise<`0x${string}`>;
 };
-
-// The wallet bridge is JSON, so BigInts go across as strings and primaryType (which the wallet derives) is dropped.
-export function walletSigner(
-  address: string,
-  sign: (data: { domain: unknown; types: unknown; message: Record<string, unknown> }) => Promise<string>,
-): Signer {
-  return {
-    address: address as `0x${string}`,
-    signTypedData: async ({ domain, types, message }) => {
-      const plain = Object.fromEntries(Object.entries(message).map(([key, value]) => [key, typeof value === 'bigint' ? value.toString() : value]));
-      return (await sign({ domain, types, message: plain })) as `0x${string}`;
-    },
-  };
-}
 
 export const LOOKUP_SOURCES = ['demo data', 'data provider', 'answered by a model'] as const;
 export type LookupResult = { operator: string | null; listedParent: string | null; ticker: string | null; note?: string; source: typeof LOOKUP_SOURCES[number] };

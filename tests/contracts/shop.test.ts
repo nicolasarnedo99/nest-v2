@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { parseUnits, type Address } from 'viem';
 import { localFacilitator } from '../../server/lookup.js';
 import { createShopApp, RecordedPriceSource } from '../../server/shop.js';
-import { paidOrder, walletSigner } from '../../mobile/lib/x402.js';
+import { paidOrder } from '../../mobile/lib/x402.js';
 import { orderUrl, quoteShop } from '../../mobile/lib/shop.js';
 import { startChain, RELAYER_KEY } from './chain.js';
 // @ts-expect-error plain JavaScript module shared with the deploy script
@@ -35,7 +35,7 @@ describe('a quoted demo shop order on the real USD₮0 code', () => {
     const [buyerBefore, relayerBefore] = [await balanceOf(local.buyer), await balanceOf(local.relayer.account.address)];
     const { order, amount, transaction } = await paidOrder({ url: orderUrl(`${base}/shop`, token),
       expected: { network: `eip155:${local.deployment.chainId}`, asset: local.deployment.token, name: local.deployment.tokenName, version: '1', maxAmount: BigInt(quote.amount), payTo: local.relayer.account.address },
-      signer: walletSigner(local.buyer, d => local.agent.signTypedData(d as never)) });
+      signer: { address: local.buyer, signTypedData: d => local.agent.signTypedData(d as never) as Promise<`0x${string}`> } });
     expect(order).toMatchObject({ productId: 'airpods-pro-2', amount: quote.amount, note: 'Demo order, not shipped' });
     expect(amount).toBe(BigInt(quote.amount));
     expect((await local.publicClient.getTransactionReceipt({ hash: transaction as `0x${string}` })).status).toBe('success');

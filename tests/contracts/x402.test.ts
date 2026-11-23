@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { createWalletClient, http, parseUnits, type Address } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { createLookupApp, localFacilitator } from '../../server/lookup.js';
-import { paidLookup, walletSigner, type Expected } from '../../mobile/lib/x402.js';
+import { paidLookup, type Expected } from '../../mobile/lib/x402.js';
 import { startChain, RELAYER_KEY } from './chain.js';
 // @ts-expect-error plain JavaScript module shared with the deploy script
 import { artifacts, mint } from '../../contracts/scripts/deploy-lib.mjs';
@@ -35,7 +35,7 @@ describe('paying for a lookup over x402 on the real USD₮0 code', () => {
   it('settles a WDK-signed lookup payment and serves the answer', async () => {
     const [buyerBefore, relayerBefore] = [await balanceOf(local.buyer), await balanceOf(local.relayer.account.address)];
     const { result, transaction } = await paidLookup({ url, merchant: 'GITHUB', budget: memoryStore(), expected,
-      signer: walletSigner(local.buyer, d => local.agent.signTypedData(d as never)) });
+      signer: { address: local.buyer, signTypedData: d => local.agent.signTypedData(d as never) as Promise<`0x${string}`> } });
     expect(result.listedParent).toBe('Microsoft');
     expect(await balanceOf(local.buyer)).toBe(buyerBefore - 10000n);
     expect(await balanceOf(local.relayer.account.address)).toBe(relayerBefore + 10000n);
@@ -52,7 +52,7 @@ describe('paying for a lookup over x402 on the real USD₮0 code', () => {
       return fetch(input, init);
     };
     await paidLookup({ url, merchant: 'GITHUB', budget: memoryStore(), expected, fetch: recording,
-      signer: walletSigner(local.buyer, d => local.agent.signTypedData(d as never)) });
+      signer: { address: local.buyer, signTypedData: d => local.agent.signTypedData(d as never) as Promise<`0x${string}`> } });
     expect(header).toBeDefined();
     const before = await balanceOf(local.buyer);
     const replay = await fetch(`${url}?merchant=GITHUB`, { headers: { 'PAYMENT-SIGNATURE': header! } });
@@ -79,7 +79,7 @@ describe('paying for a lookup over x402 on the real USD₮0 code', () => {
 
     const relayerBefore = await balanceOf(local.relayer.account.address);
     const { result, transaction } = await paidLookup({ url, merchant: 'GITHUB', budget: memoryStore(), expected,
-      signer: walletSigner(account.address, d => account.signTypedData({ ...d, primaryType: 'TransferWithAuthorization' } as never)) });
+      signer: { address: account.address, signTypedData: d => account.signTypedData(d as never) } });
     expect(result.listedParent).toBe('Microsoft');
     expect(await balanceOf(account.address)).toBe(parseUnits('1', 6) - 10000n);
     expect(await balanceOf(local.relayer.account.address)).toBe(relayerBefore + 10000n);

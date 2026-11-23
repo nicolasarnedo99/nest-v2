@@ -1,34 +1,30 @@
-// First launch, and "Replay setup": Welcome, then seven steps you swipe through: download the chat model, receipts, open the wallet,
+// First launch, and "Replay setup": Welcome, then seven steps you swipe through: download the chat model, receipts, log in to the Circle Agent Wallet,
 // how much it invests, what it buys, connect the card, and what the agent may spend. A step only opens once the one before is done.
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions, Pressable } from 'react-native';
 import { Button, Card, LimitRow, LockableScroll, Mark, Panel, Pill, ProgressBar, Slider } from '../ui/kit';
 import { color, radius, type } from '../ui/theme';
 import type { MODELS, ModelId, PickId, ReaderId, Strategies } from '../lib/settings';
 import type { TestFunds } from '../lib/faucet';
-import { AddFunds, ReaderPicker, StrategyPicker, WalletPicker } from './Agent';
+import { AddFunds, ReaderPicker, StrategyPicker } from './Agent';
 import { CircleLogin, type useCircleWallet } from './CircleWallet';
 import { MINIMUM_BUY } from '../../server/money';
 import { short } from './Agent';
 
-const WELCOME = [['Your AI', 'A local AI model running on this phone'], ['Your wallet', 'A wallet created for your agent, on this phone'],
-  ['Your data', 'Private to you: model, key and activity stay here']] as const;
+const WELCOME = [['Your AI', 'A local AI model running on this phone'], ['Your wallet', 'A Circle Agent Wallet: Circle signs, this phone approves'],
+  ['Your data', 'Private to you: the models and your activity stay on this phone']] as const;
 const STEPS = 7;
 
-export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, wallet, circle, strategies, setShare, setLimit, setPick, setReceipts, openShortcuts, trySample, finish, addTestFunds }: {
-  circle: ReturnType<typeof useCircleWallet>; // the Circle Agent Wallet, the wallet step's other choice
+export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, circle, strategies, setShare, setLimit, setPick, setReceipts, openShortcuts, trySample, finish, addTestFunds }: {
+  circle: ReturnType<typeof useCircleWallet>; // the Circle Agent Wallet, logged in at the wallet step
   step: number; setStep(step: number): void; models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean;
   download: { fraction: number | null; loaded: boolean; error: string | null; start(): void; retry(): void };
-  wallet: { address?: string; existed: boolean; creating: boolean; loading: boolean; error: string | null; create(): void };
   strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void; openShortcuts(): void; trySample(): void; finish(): void; addTestFunds(): Promise<TestFunds>;
 }) {
   const { width } = useWindowDimensions();
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
-  // Choosing a wallet sets which one pays; this phone's own is still opened once setup ends, so nothing that waits for it changes.
-  const [walletKind, setWalletKind] = useState<'phone' | 'circle'>(circle.wallet?.pays ? 'circle' : 'phone');
-  const chooseWallet = (kind: 'phone' | 'circle') => { setWalletKind(kind); if (circle.wallet) void circle.keep({ ...circle.wallet, pays: kind === 'circle' }); };
-  const walletReady = walletKind === 'circle' ? !!circle.wallet : !!wallet.address;
-  // How far the swipe may go: the model must be downloaded before the wallet, and the wallet open before the rest.
+  const walletReady = !!circle.wallet;
+  // How far the swipe may go: the model must be downloaded before the wallet, and the wallet logged in before the rest.
   const reachable = !download.loaded ? 1 : !walletReady ? 3 : STEPS;
   const receiptsOn = strategies.receipts !== 'off';
   // The pager's position has one writer after mount: scrollTo. contentOffset is only where it opens. Updating contentOffset with the
@@ -92,11 +88,8 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
     </Page>,
 
     <Page key="wallet">
-      {walletKind === 'circle'
-        ? <Heading title="Connect your Circle Agent Wallet">Circle keeps the key in two shares, with MPC; this phone logs in, keeps the session in its Keychain and approves every payment. It holds test USDC on Arc testnet and the stock tokens it buys.</Heading>
-        : <Heading title="Create your wallet">The key is generated on this phone and kept in its Keychain. It holds test USDC on Arc testnet, which also pays its gas, and the stock tokens it buys.</Heading>}
-      <WalletPicker kind={walletKind} choose={chooseWallet} />
-      {walletKind === 'circle' && (circle.wallet ? <>
+      <Heading title="Connect your Circle Agent Wallet">Log in with your email. Circle keeps the key in two shares, with MPC; this phone keeps the session in its Keychain and approves every payment, and Circle pays the gas. It holds test USDC on Arc testnet and the stock tokens it buys.</Heading>
+      {circle.wallet ? <>
         <Panel>
           <View style={s.panelBody}>
             <View style={s.line}>
@@ -108,28 +101,9 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
           </View>
         </Panel>
         <AddFunds address={circle.wallet.session.address} add={addTestFunds} />
-      </> : <CircleLogin done={session => circle.keep({ session, pays: true })} />)}
-      {walletKind === 'phone' && wallet.address && (
-        <Panel>
-          <View style={s.panelBody}>
-            <View style={s.line}>
-              <View style={s.done}><View style={s.tick}><Text style={s.tickText}>✓</Text></View>
-                <Text style={s.strong}>{wallet.existed ? 'Already on this phone' : 'Created on this phone'}</Text></View>
-              <Pill label="Arc testnet" tone="quiet" />
-            </View>
-            <Text style={s.address}>{short(wallet.address)}</Text>
-            <Text style={s.mono}>{wallet.address}</Text>
-          </View>
-        </Panel>
-      )}
-      {walletKind === 'phone' && wallet.address && <AddFunds address={wallet.address} add={addTestFunds} />}{/* funded right where it is created */}
-      {walletKind === 'phone' && wallet.error && <Text style={s.error}>Wallet error: {wallet.error}</Text>}
+      </> : <CircleLogin done={session => circle.keep({ session })} />}
       <View style={s.grow} />
-      {walletKind === 'circle' ? <Button title="Continue" disabled={!circle.wallet} onPress={() => go(4)} />
-        : wallet.address ? <Button title="Continue" onPress={() => go(4)} />
-        : wallet.loading ? <Button title="Opening…" disabled onPress={wallet.create} />
-        : wallet.error ? <Button title="Try again" onPress={wallet.create} />
-        : <Button title={wallet.creating ? 'Creating…' : 'Create wallet'} disabled={wallet.creating} onPress={wallet.create} />}
+      <Button title="Continue" disabled={!circle.wallet} onPress={() => go(4)} />
     </Page>,
 
     <Page key="share">
