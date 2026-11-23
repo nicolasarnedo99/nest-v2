@@ -57,7 +57,29 @@ export type LookupOptions = {
   now?: () => number; limitPerMinute?: number;
   // Called once per lookup that was paid, settled and served.
   onSettled?: (merchant: string, transaction: string) => void;
+  pythKey?: string; // Pyth Hermes API key for GET /pyth/latest, which answers 503 without it
+  doFetch?: typeof fetch; // reaches Hermes; tests pass a fake
 };
+
+// The price update a buy on the Base seller (PythIndexSeller) carries. Hermes needs an API key, which never leaves this server.
+const HERMES_LATEST = 'https://hermes.pyth.network/v2/updates/price/latest';
+const FEED_ID = /^0x[0-9a-fA-F]{64}$/;
+// Hermes writes hex without 0x; the phone gets it with.
+const BYTES = /^(0x)?([0-9a-fA-F]{2})+$/, HERMES_ID = /^(0x)?[0-9a-fA-F]{64}$/;
+const prefixed = (value: string) => `0x${value.replace(/^0x/, '')}`;
+
+type PythPrice = { id: string; price: string; expo: number; publishTime: number };
+// Hermes' answer as the phone needs it, or null when any part is unreadable: one hex update per request, and each feed's price.
+function pythAnswer(body: any): { updates: string[]; prices: PythPrice[] } | null {
+  const updates = body?.binary?.data, parsed = body?.parsed;
+  if (!Array.isArray(updates) || updates.length === 0 || !updates.every(u => typeof u === 'string' && BYTES.test(u)) || !Array.isArray(parsed)) return null;
+  const prices = parsed.map((feed: any): PythPrice | null => {
+    const p = feed?.price;
+    return typeof feed?.id === 'string' && HERMES_ID.test(feed.id) && typeof p?.price === 'string' && /^-?\d+$/.test(p.price) && Number.isInteger(p.expo) && Number.isInteger(p.publish_time)
+      ? { id: prefixed(feed.id), price: p.price, expo: p.expo, publishTime: p.publish_time } : null;
+  });
+  return prices.every((p): p is PythPrice => p !== null) ? { updates: updates.map(prefixed), prices } : null;
+}
 
 export function createLookupApp(options: LookupOptions) {
   const app = express();
@@ -105,6 +127,27 @@ export function createLookupApp(options: LookupOptions) {
         options.onSettled?.(merchant, JSON.parse(Buffer.from(header, 'base64').toString()).transaction);
     });
     response.json({ merchant, ...await backend(merchant) });
+  });
+  // Free, not behind the paywall: a buy pays no fee for its own price. The lookup's rate limit guards the key's quota.
+  app.get('/pyth/latest', rateLimit, async (request, response) => {
+    const raw = request.query.ids;
+    const ids = typeof raw === 'string' ? raw.split(',') : [];
+    if (ids.length < 1 || ids.length > 2 || !ids.every(id => FEED_ID.test(id))) {
+      response.status(400).json({ error: 'ids must be 1 or 2 Pyth feed ids (0x and 64 hex), comma-separated' }); return;
+    }
+    if (!options.pythKey) { response.status(503).json({ error: 'Pyth prices are not configured on this server (PYTH_API_KEY is not set)' }); return; }
+    const url = new URL(HERMES_LATEST);
+    for (const id of ids) url.searchParams.append('ids[]', id);
+    url.searchParams.set('encoding', 'hex');
+    url.searchParams.set('parsed', 'true');
+    let answer: Response;
+    try {
+      answer = await (options.doFetch ?? fetch)(url, { headers: { Authorization: `Bearer ${options.pythKey}` }, signal: AbortSignal.timeout(10_000) });
+    } catch { response.status(502).json({ error: 'Pyth Hermes is unreachable' }); return; }
+    if (answer.status !== 200) { response.status(502).json({ error: `Pyth Hermes answered ${answer.status}` }); return; }
+    const body = pythAnswer(await answer.json().catch(() => null));
+    if (!body) { response.status(502).json({ error: 'Pyth Hermes sent an unreadable answer' }); return; }
+    response.json(body);
   });
   app.use((_request, response) => { response.status(404).json({ error: 'Not found' }); });
   const failed: ErrorRequestHandler = (_error, _request, response, _next) => { response.status(500).json({ error: 'Request failed' }); };

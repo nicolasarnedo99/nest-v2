@@ -1,4 +1,5 @@
-// The paid merchant lookup, the demo shop, the Bitrefill mirror and the test-funds faucet: no model, no agent seed, no other routes.
+// The paid merchant lookup, the demo shop, the Bitrefill mirror, the test-funds faucet and the free Pyth price proxy: no model, no agent seed,
+// no other routes.
 // The mirror signs in to Bitrefill with its own throwaway key, made in memory at each start (never the relayer key).
 // Env: TURTLE_RELAYER_KEY (testnet only; it pays settlement gas and receives the fees),
 // SHOP_QUOTE_SECRET (hex, 32+ bytes; a random one per start if unset, which voids open quotes on restart),
@@ -6,6 +7,7 @@
 // OCR_UPSTREAM and OCR_TOKEN (receipt OCR: the Mac's reader over Tailscale, and its token; POST /ocr answers 503 without them),
 // CIRCLE_API_KEY (Nest v2: when set, the same lookup, shop and mirror also run under /arc, paid in USDC on Arc testnet and settled
 // by Circle's x402 facilitator; v1's routes are unchanged),
+// PYTH_API_KEY (Pyth Hermes; GET /pyth/latest, and /arc/pyth/latest, answer 503 without it),
 // TURTLE_RPC (Sepolia, defaults to publicnode), LOOKUP_PORT (default 4180). Listens on 127.0.0.1 only;
 // Tailscale Funnel publishes it.
 import { createHash, randomBytes } from 'node:crypto';
@@ -49,6 +51,7 @@ const app = express();
 app.disable('x-powered-by');
 const crossmintKey = process.env.CROSSMINT_SERVER_KEY;
 const prices = () => crossmintKey ? new CrossmintPriceSource({ key: crossmintKey }) : new RecordedPriceSource();
+const pythKey = process.env.PYTH_API_KEY;
 
 // Nest v2 under /arc: USDC on Arc testnet, settled by Circle (which pays the gas); fees go to the relayer's address on Arc.
 // Its own quote secret, so a quote made for one chain can never be paid on the other.
@@ -75,7 +78,7 @@ if (circleKey) {
     return hash;
   } }));
   // Last in /arc: the lookup ends in a 404 catch-all.
-  v2.use(createLookupApp({ ...arc, backend: tableBackend,
+  v2.use(createLookupApp({ ...arc, backend: tableBackend, pythKey,
     onSettled: (merchant, transaction) => console.log(`Arc lookup ${JSON.stringify(merchant)} settled in ${transaction}`) }));
   app.use('/arc', v2); // before v1's lookup, whose 404 catch-all would answer /arc/* otherwise
 }
@@ -94,6 +97,6 @@ app.use(createFaucetApp({ exclusive, mint: async (to, amount) => { // test funds
   return hash;
 } }));
 app.use(createOcrProxyApp({ upstream: process.env.OCR_UPSTREAM, token: process.env.OCR_TOKEN })); // receipt OCR
-app.use(createLookupApp({ ...common, backend: tableBackend, // the only backend today (source 'demo data')
+app.use(createLookupApp({ ...common, backend: tableBackend, pythKey, // the only backend today (source 'demo data')
   onSettled: (merchant, transaction) => console.log(`Lookup ${JSON.stringify(merchant)} settled in ${transaction}`) }));
 app.listen(port, '127.0.0.1', () => console.log(`Merchant lookup, shop and Bitrefill mirror on http://127.0.0.1:${port} · payTo ${payTo}`));

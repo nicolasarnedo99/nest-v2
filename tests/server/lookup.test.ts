@@ -221,3 +221,106 @@ describe('circleFacilitator: Circle x402 Facilitator Service', () => {
     expect(seen[0]).toEqual({ url: 'https://api.circle.com/v1/facilitator/x402/supported', auth: 'Bearer TEST_API_KEY:abc:def' });
   });
 });
+
+// The Base seller prices each buy with a Pyth update the buy carries. Hermes needs an API key, which stays on this server:
+// the phone asks here, free and rate-limited with the lookup. No test reaches the real Hermes.
+describe('GET /pyth/latest: Pyth price updates for a buy on Base', () => {
+  const A = `0x${'ab'.repeat(32)}`, B = `0x${'cd'.repeat(32)}`;
+  const KEY = 'TEST_PYTH_KEY';
+  const answer = { binary: { encoding: 'hex', data: ['504e4155aa01'] }, parsed: [
+    { id: 'ab'.repeat(32), price: { price: '23012345', conf: '1200', expo: -5, publish_time: 1795530600 }, ema_price: { price: '23000000', conf: '1100', expo: -5, publish_time: 1795530600 } },
+    { id: 'cd'.repeat(32), price: { price: '22990000', conf: '900', expo: -5, publish_time: 1795530601 }, ema_price: { price: '22980000', conf: '800', expo: -5, publish_time: 1795530601 } }] };
+  function hermes(reply: () => Response | Promise<Response> = () => Response.json(answer)) {
+    const calls: { url: string; auth: string | null }[] = [];
+    const doFetch = (async (url: string | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), auth: new Headers(init?.headers).get('authorization') });
+      return reply();
+    }) as typeof fetch;
+    return { calls, doFetch };
+  }
+
+  it('asks Hermes for the latest hex update with the bearer key, and answers the updates and the parsed prices', async () => {
+    const h = hermes();
+    const s = await start(undefined, { pythKey: KEY, doFetch: h.doFetch });
+    try {
+      const res = await fetch(`${s.base}/pyth/latest?ids=${A},${B}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('payment-required')).toBeNull(); // free: not behind the x402 paywall
+      const text = await res.text();
+      expect(JSON.parse(text)).toEqual({ updates: ['0x504e4155aa01'], prices: [
+        { id: A, price: '23012345', expo: -5, publishTime: 1795530600 }, { id: B, price: '22990000', expo: -5, publishTime: 1795530601 }] });
+      expect(text).not.toContain(KEY);
+      expect(h.calls).toHaveLength(1);
+      const url = new URL(h.calls[0]!.url);
+      expect(`${url.origin}${url.pathname}`).toBe('https://hermes.pyth.network/v2/updates/price/latest');
+      expect(url.searchParams.getAll('ids[]')).toEqual([A, B]);
+      expect([url.searchParams.get('encoding'), url.searchParams.get('parsed')]).toEqual(['hex', 'true']);
+      expect(h.calls[0]!.auth).toBe(`Bearer ${KEY}`);
+      expect(s.facilitator.calls).toEqual({ verify: 0, settle: 0 });
+    } finally { await s.stop(); }
+  });
+
+  it('takes a single feed id', async () => {
+    const h = hermes(() => Response.json({ ...answer, parsed: answer.parsed.slice(0, 1) }));
+    const s = await start(undefined, { pythKey: KEY, doFetch: h.doFetch });
+    try {
+      const res = await fetch(`${s.base}/pyth/latest?ids=${A}`);
+      expect((await res.json()).prices).toEqual([{ id: A, price: '23012345', expo: -5, publishTime: 1795530600 }]);
+      expect(new URL(h.calls[0]!.url).searchParams.getAll('ids[]')).toEqual([A]);
+    } finally { await s.stop(); }
+  });
+
+  it('refuses anything but one or two feed ids, before calling Hermes', async () => {
+    const h = hermes();
+    const s = await start(undefined, { pythKey: KEY, doFetch: h.doFetch });
+    try {
+      for (const q of ['', '?ids=', `?ids=${A},${B},${A}`, '?ids=0x12', `?ids=${A.slice(2)}`, `?ids=${A}&ids=${B}`, `?ids=${A},`, `?ids=${A.slice(0, -1)}g`, `?ids[]=${A}`]) {
+        const res = await fetch(`${s.base}/pyth/latest${q}`);
+        expect(res.status, q).toBe(400);
+        expect((await res.json()).error).toMatch(/1 or 2 Pyth feed ids/);
+      }
+      expect(h.calls).toHaveLength(0);
+    } finally { await s.stop(); }
+  });
+
+  it('answers 503, and calls nothing, when no key is set', async () => {
+    const h = hermes();
+    const s = await start(undefined, { doFetch: h.doFetch });
+    try {
+      const res = await fetch(`${s.base}/pyth/latest?ids=${A}`);
+      expect(res.status).toBe(503);
+      expect((await res.json()).error).toMatch(/PYTH_API_KEY/);
+      expect(h.calls).toHaveLength(0);
+    } finally { await s.stop(); }
+  });
+
+  it("answers 502 with Hermes' status when Hermes fails, and 502 when it is unreachable or unreadable", async () => {
+    for (const [reply, error] of [
+      [() => Response.json({ message: 'unknown feed' }, { status: 404 }), /Hermes answered 404/],
+      [() => new Response('no', { status: 401 }), /Hermes answered 401/],
+      [() => { throw new TypeError('fetch failed'); }, /unreachable/],
+      [() => Response.json({ binary: { data: [] }, parsed: [] }), /unreadable/],
+      [() => Response.json({ binary: { data: ['zz'] }, parsed: answer.parsed }), /unreadable/],
+      [() => Response.json({ binary: answer.binary, parsed: [{ id: 'ab'.repeat(32), price: { price: 23, expo: -5, publish_time: 1 } }] }), /unreadable/],
+      [() => new Response('<html>', { status: 200 }), /unreadable/],
+    ] as const) {
+      const s = await start(undefined, { pythKey: KEY, doFetch: hermes(reply as () => Response).doFetch });
+      try {
+        const res = await fetch(`${s.base}/pyth/latest?ids=${A}`);
+        expect(res.status).toBe(502);
+        const text = await res.text();
+        expect(JSON.parse(text).error).toMatch(error);
+        expect(text).not.toContain(KEY);
+      } finally { await s.stop(); }
+    }
+  });
+
+  it('is rate-limited with the lookup', async () => {
+    const s = await start(undefined, { pythKey: KEY, doFetch: hermes().doFetch, limitPerMinute: 3 });
+    try {
+      const codes = [(await fetch(`${s.base}/lookup?merchant=GITHUB`)).status];
+      for (let i = 0; i < 3; i++) codes.push((await fetch(`${s.base}/pyth/latest?ids=${A}`)).status);
+      expect(codes).toEqual([402, 200, 200, 429]);
+    } finally { await s.stop(); }
+  });
+});
