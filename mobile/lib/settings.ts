@@ -1,9 +1,9 @@
-// Which on-device model decides, and also reads Chat. The adapter was trained on Qwen3.5 2B, so it is
+// Which on-device model reads Chat; merchant decisions use EmbeddingGemma and code. The adapter was trained on Qwen3.5 2B, so it is
 // attached to the tuned option and never to the other. `sdk` is the name of the
-// QVAC constant; App.tsx maps it to the SDK export. Scores are the blind set.
+// QVAC constant; App.tsx maps it to the SDK export. Scores are requests read fully right on the fresh blind chat set (tasks/chat-adapter-retrain.md).
 export const MODELS = [
-  { id: 'qwen3.5-2b-tuned', name: 'Qwen 3.5 2B, fine-tuned for merchant detection', label: 'Qwen3.5 2B, fine-tuned', sdk: 'QWEN3_5_2B_MULTIMODAL_Q4_K_M', adapter: true, score: '20/24', download: '1.3 GB' },
-  { id: 'qwen3.5-2b', name: 'Qwen3.5 2B, as it comes', label: 'Qwen3.5 2B, as it comes', sdk: 'QWEN3_5_2B_MULTIMODAL_Q4_K_M', adapter: false, score: '10/24', download: '1.3 GB' },
+  { id: 'qwen3.5-2b-tuned', name: 'Qwen 3.5 2B, fine-tuned to read shopping and payment requests', label: 'Qwen3.5 2B, fine-tuned', sdk: 'QWEN3_5_2B_MULTIMODAL_Q4_K_M', adapter: true, score: '74/88', download: '1.3 GB' },
+  { id: 'qwen3.5-2b', name: 'Qwen3.5 2B, as it comes', label: 'Qwen3.5 2B, as it comes', sdk: 'QWEN3_5_2B_MULTIMODAL_Q4_K_M', adapter: false, score: '52/88', download: '1.3 GB' },
   // From the QVAC catalog, never measured on Nest's blind set; sizes are the catalog's expected file sizes.
   { id: 'qwen3.5-0.8b', name: 'Qwen3.5 0.8B', label: 'Qwen3.5 0.8B', sdk: 'QWEN3_5_0_8B_MULTIMODAL_Q4_K_M', adapter: false, download: '0.5 GB' },
   { id: 'llama3.2-1b', name: 'Llama 3.2 1B', label: 'Llama 3.2 1B', sdk: 'LLAMA_3_2_1B_INST_Q4_0', adapter: false, download: '0.8 GB' },
