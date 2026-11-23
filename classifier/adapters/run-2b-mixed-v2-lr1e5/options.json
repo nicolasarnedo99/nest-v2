@@ -1,0 +1,24 @@
+{
+  "model": "QWEN3_5_2B_MULTIMODAL_Q8_0",
+  "order": "decision-first",
+  "options": {
+    "trainDatasetDir": "/Users/nicolasarnedo/nest-v2/.claude/worktrees/agent-a5e64bb1fa942e2bf/classifier/data/probe-mixed-v2-train-400.jsonl",
+    "validation": {
+      "type": "dataset",
+      "path": "/Users/nicolasarnedo/nest-v2/.claude/worktrees/agent-a5e64bb1fa942e2bf/classifier/data/probe-mixed-v2-eval.jsonl"
+    },
+    "outputParametersDir": "/Users/nicolasarnedo/nest-v2/.claude/worktrees/agent-a5e64bb1fa942e2bf/classifier/adapters/run-2b-mixed-v2-lr1e5/",
+    "checkpointSaveDir": "/Users/nicolasarnedo/nest-v2/.claude/worktrees/agent-a5e64bb1fa942e2bf/classifier/adapters/run-2b-mixed-v2-lr1e5/checkpoints/",
+    "assistantLossOnly": true,
+    "numberOfEpochs": 2,
+    "learningRate": 0.00001,
+    "lrMin": 0.000001,
+    "contextLength": 352,
+    "batchSize": 352,
+    "microBatchSize": 352,
+    "loraRank": 16,
+    "loraAlpha": 32,
+    "loraModules": "attn_q,attn_k,attn_v,attn_o,ffn_gate,ffn_up,ffn_down",
+    "checkpointSaveSteps": 134
+  }
+}

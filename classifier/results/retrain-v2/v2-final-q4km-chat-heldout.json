@@ -1,0 +1,1857 @@
+{
+  "label": "v2-final-q4km",
+  "caseSet": "heldout",
+  "model": "QWEN3_5_2B_MULTIMODAL_Q4_K_M",
+  "modelConfig": {
+    "device": "gpu",
+    "ctx_size": 1024,
+    "lora": "/Users/nicolasarnedo/nest-v2/.claude/worktrees/agent-a5e64bb1fa942e2bf/classifier/adapters/run-2b-mixed-v2-lr1e5/trained-lora-adapter.gguf"
+  },
+  "generationParams": {
+    "temp": 0,
+    "predict": 192,
+    "reasoning_budget": 0
+  },
+  "startedAt": "2026-11-23T04:09:39.458Z",
+  "cases": [
+    {
+      "index": 0,
+      "message": "a hiking jacket up to 25 USD",
+      "expected": {
+        "intent": "search",
+        "query": "hiking jacket",
+        "maxPrice": 25,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for hiking jacket under 25 USD."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"hiking jacket\", \"maxPrice\": 25, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for hiking jacket under 25 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "hiking jacket",
+        "maxPrice": 25,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for hiking jacket under 25 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "hiking jacket",
+        "maxPrice": 25,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for hiking jacket."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4420277080000001
+    },
+    {
+      "index": 1,
+      "message": "can you recommend a movie",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": ""
+      },
+      "text": "{\"intent\": \"other\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"I can only search for products or note a payment.\"}",
+      "parsed": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "I can only search for products or note a payment."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "I can only search for products or note a payment."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.353140167
+    },
+    {
+      "index": 2,
+      "message": "an electric toothbrush up to 55 USD",
+      "expected": {
+        "intent": "search",
+        "query": "electric toothbrush",
+        "maxPrice": 55,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for electric toothbrush under 55 USD."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"electric toothbrush\", \"maxPrice\": 55, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for electric toothbrush under 55 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "electric toothbrush",
+        "maxPrice": 55,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for electric toothbrush under 55 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "electric toothbrush",
+        "maxPrice": 55,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for electric toothbrush."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3997117499999999
+    },
+    {
+      "index": 3,
+      "message": "spent 140 AED at Costa Coffee today",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Costa Coffee",
+        "amount": "140 AED",
+        "reply": "Noting 140 AED at Costa Coffee."
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"Costa Coffee\", \"amount\": \"140 AED\", \"reply\": \"Noting 140 AED at Costa Coffee.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Costa Coffee",
+        "amount": "140 AED",
+        "reply": "Noting 140 AED at Costa Coffee."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Costa Coffee",
+        "amount": "140 AED",
+        "reply": "Note 140 AED at Costa Coffee?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.42789666699999995
+    },
+    {
+      "index": 4,
+      "message": "buy a Nintendo card for my nephew",
+      "expected": {
+        "intent": "search",
+        "query": "Nintendo gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Nintendo gift card."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Nintendo gift card\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Nintendo gift card.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Nintendo gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Nintendo gift card."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Nintendo gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Nintendo gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.34716541700000014
+    },
+    {
+      "index": 5,
+      "message": "a 15 GB Indonesia eSIM",
+      "expected": {
+        "intent": "search",
+        "query": "15GB eSIM Indonesia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 15GB eSIM Indonesia."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"15 GB Indonesia eSIM\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for 15 GB Indonesia eSIM.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "15 GB Indonesia eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 15 GB Indonesia eSIM."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "15 GB Indonesia eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 15 GB Indonesia eSIM."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3933877919999995
+    },
+    {
+      "index": 6,
+      "message": "do you have a camping tent",
+      "expected": {
+        "intent": "search",
+        "query": "camping tent",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for camping tent."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"camping tent\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for camping tent.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "camping tent",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for camping tent."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "camping tent",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for camping tent."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.338337708
+    },
+    {
+      "index": 7,
+      "message": "do you have noise cancelling earbuds",
+      "expected": {
+        "intent": "search",
+        "query": "noise cancelling earbuds",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for noise cancelling earbuds."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"noise cancelling earbuds\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for noise cancelling earbuds.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "noise cancelling earbuds",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for noise cancelling earbuds."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "noise cancelling earbuds",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for noise cancelling earbuds."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.36778904200000034
+    },
+    {
+      "index": 8,
+      "message": "spent 140 AED at McDonalds today",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "McDonalds",
+        "amount": "140 AED",
+        "reply": "Noting 140 AED at McDonalds."
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"McDonalds\", \"amount\": \"140 AED\", \"reply\": \"Noting 140 AED at McDonalds.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "McDonalds",
+        "amount": "140 AED",
+        "reply": "Noting 140 AED at McDonalds."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "McDonalds",
+        "amount": "140 AED",
+        "reply": "Note 140 AED at McDonalds?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.41868945799999985
+    },
+    {
+      "index": 9,
+      "message": "data plan for my trip to Greece",
+      "expected": {
+        "intent": "search",
+        "query": "eSIM Greece",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for eSIM Greece."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"data plan Greece\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for data plan Greece.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "data plan Greece",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for data plan Greece."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "data plan Greece",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for data plan Greece."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.34506224999999996
+    },
+    {
+      "index": 10,
+      "message": "Roblox gift card worth 150 dirhams",
+      "expected": {
+        "intent": "search",
+        "query": "Roblox gift card",
+        "maxPrice": 150,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Roblox gift card under 150 AED."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Roblox gift card\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Roblox gift card.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Roblox gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Roblox gift card."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Roblox gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Roblox gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.36247908300000015
+    },
+    {
+      "index": 11,
+      "message": "do you have a webcam",
+      "expected": {
+        "intent": "search",
+        "query": "webcam",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for webcam."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"webcam\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for webcam.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "webcam",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for webcam."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "webcam",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for webcam."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3440661669999999
+    },
+    {
+      "index": 12,
+      "message": "a 3 GB Portugal eSIM",
+      "expected": {
+        "intent": "search",
+        "query": "3GB eSIM Portugal",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3GB eSIM Portugal."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"3 GB Portugal eSIM\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for 3 GB Portugal eSIM.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "3 GB Portugal eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Portugal eSIM."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "3 GB Portugal eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Portugal eSIM."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4169370410000001
+    },
+    {
+      "index": 13,
+      "message": "show me a webcam below 400 AED",
+      "expected": {
+        "intent": "search",
+        "query": "webcam",
+        "maxPrice": 400,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for webcam under 400 AED."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"webcam\", \"maxPrice\": 400, \"currency\": \"AED\", \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for webcam under 400 AED.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "webcam",
+        "maxPrice": 400,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for webcam under 400 AED."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "webcam",
+        "maxPrice": 400,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for webcam."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4494566669999995
+    },
+    {
+      "index": 14,
+      "message": "please search for a blender",
+      "expected": {
+        "intent": "search",
+        "query": "blender",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for blender."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"blender\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for blender.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "blender",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for blender."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "blender",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for blender."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3626933749999998
+    },
+    {
+      "index": 15,
+      "message": "spent 140 AED at Bolt today",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Bolt",
+        "amount": "140 AED",
+        "reply": "Noting 140 AED at Bolt."
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"Bolt\", \"amount\": \"140 AED\", \"reply\": \"Noting 140 AED at Bolt.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Bolt",
+        "amount": "140 AED",
+        "reply": "Noting 140 AED at Bolt."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Bolt",
+        "amount": "140 AED",
+        "reply": "Note 140 AED at Bolt?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4717479579999999
+    },
+    {
+      "index": 16,
+      "message": "buy a Roblox card for my nephew",
+      "expected": {
+        "intent": "search",
+        "query": "Roblox gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Roblox gift card."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Roblox gift card\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Roblox gift card.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Roblox gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Roblox gift card."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Roblox gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Roblox gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4147362080000003
+    },
+    {
+      "index": 17,
+      "message": "why is the sky blue",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": ""
+      },
+      "text": "{\"intent\": \"other\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"I can only search for products or note a payment.\"}",
+      "parsed": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "I can only search for products or note a payment."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "I can only search for products or note a payment."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3963852079999997
+    },
+    {
+      "index": 18,
+      "message": "please search for an electric toothbrush",
+      "expected": {
+        "intent": "search",
+        "query": "electric toothbrush",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for electric toothbrush."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"electric toothbrush\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for electric toothbrush.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "electric toothbrush",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for electric toothbrush."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "electric toothbrush",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for electric toothbrush."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.41138937499999884
+    },
+    {
+      "index": 19,
+      "message": "data plan for my trip to Indonesia",
+      "expected": {
+        "intent": "search",
+        "query": "eSIM Indonesia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for eSIM Indonesia."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"data plan Indonesia\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for data plan Indonesia.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "data plan Indonesia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for data plan Indonesia."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "data plan Indonesia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for data plan Indonesia."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3944804999999997
+    },
+    {
+      "index": 20,
+      "message": "Nintendo gift card worth 150 dirhams",
+      "expected": {
+        "intent": "search",
+        "query": "Nintendo gift card",
+        "maxPrice": 150,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Nintendo gift card under 150 AED."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Nintendo gift card\", \"maxPrice\": 150, \"currency\": \"AED\", \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Nintendo gift card under 150 AED.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Nintendo gift card",
+        "maxPrice": 150,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Nintendo gift card under 150 AED."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Nintendo gift card",
+        "maxPrice": 150,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Nintendo gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.48096441700000103
+    },
+    {
+      "index": 21,
+      "message": "do you have a tablet",
+      "expected": {
+        "intent": "search",
+        "query": "tablet",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for tablet."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"tablet\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for tablet.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "tablet",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for tablet."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "tablet",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for tablet."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3580137500000001
+    },
+    {
+      "index": 22,
+      "message": "good morning",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": ""
+      },
+      "text": "{\"intent\": \"other\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"I can only search for products or note a payment.\"}",
+      "parsed": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "I can only search for products or note a payment."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "I can only search for products or note a payment."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.39466112500000056
+    },
+    {
+      "index": 23,
+      "message": "buy a Airbnb card for my nephew",
+      "expected": {
+        "intent": "search",
+        "query": "Airbnb gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Airbnb gift card."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Airbnb gift card nephew\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Airbnb gift card nephew.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Airbnb gift card nephew",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Airbnb gift card nephew."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Airbnb gift card nephew",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Airbnb gift card nephew."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4048432919999996
+    },
+    {
+      "index": 24,
+      "message": "Noon Food charged me $7",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Noon Food",
+        "amount": "$7",
+        "reply": "Noting $7 at Noon Food."
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"Noon Food\", \"amount\": \"$7\", \"reply\": \"Noting $7 at Noon Food.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Noon Food",
+        "amount": "$7",
+        "reply": "Noting $7 at Noon Food."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Noon Food",
+        "amount": "$7",
+        "reply": "Note $7 at Noon Food?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4186351250000007
+    },
+    {
+      "index": 25,
+      "message": "spent 64 AED at Noon Food today",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Noon Food",
+        "amount": "64 AED",
+        "reply": "Noting 64 AED at Noon Food."
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"Noon Food\", \"amount\": \"64 AED\", \"reply\": \"Noting 64 AED at Noon Food.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Noon Food",
+        "amount": "64 AED",
+        "reply": "Noting 64 AED at Noon Food."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Noon Food",
+        "amount": "64 AED",
+        "reply": "Note 64 AED at Noon Food?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.46603741700000134
+    },
+    {
+      "index": 26,
+      "message": "please search for a kids bike",
+      "expected": {
+        "intent": "search",
+        "query": "kids bike",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for kids bike."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"kids bike\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for kids bike.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "kids bike",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for kids bike."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "kids bike",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for kids bike."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.37223879199999826
+    },
+    {
+      "index": 27,
+      "message": "Airbnb gift card worth 75 dirhams",
+      "expected": {
+        "intent": "search",
+        "query": "Airbnb gift card",
+        "maxPrice": 75,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Airbnb gift card under 75 AED."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Airbnb gift card\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Airbnb gift card.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Airbnb gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Airbnb gift card."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Airbnb gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Airbnb gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3978609159999996
+    },
+    {
+      "index": 28,
+      "message": "spent 18 AED at Costa Coffee today",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Costa Coffee",
+        "amount": "18 AED",
+        "reply": "Noting 18 AED at Costa Coffee."
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"Costa Coffee\", \"amount\": \"18 AED\", \"reply\": \"Noting 18 AED at Costa Coffee.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Costa Coffee",
+        "amount": "18 AED",
+        "reply": "Noting 18 AED at Costa Coffee."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Costa Coffee",
+        "amount": "18 AED",
+        "reply": "Note 18 AED at Costa Coffee?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.45571095799999967
+    },
+    {
+      "index": 29,
+      "message": "Uber Eats gift card worth 150 dirhams",
+      "expected": {
+        "intent": "search",
+        "query": "Uber Eats gift card",
+        "maxPrice": 150,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Uber Eats gift card under 150 AED."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Uber Eats gift card\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Uber Eats gift card.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Uber Eats gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Uber Eats gift card."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Uber Eats gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Uber Eats gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4190384169999998
+    },
+    {
+      "index": 30,
+      "message": "data plan for my trip to Morocco",
+      "expected": {
+        "intent": "search",
+        "query": "eSIM Morocco",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for eSIM Morocco."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"data plan Morocco\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for data plan Morocco.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "data plan Morocco",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for data plan Morocco."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "data plan Morocco",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for data plan Morocco."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3896552909999991
+    },
+    {
+      "index": 31,
+      "message": "data plan for my trip to Brazil",
+      "expected": {
+        "intent": "search",
+        "query": "eSIM Brazil",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for eSIM Brazil."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"data plan Brazil\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for data plan Brazil.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "data plan Brazil",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for data plan Brazil."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "data plan Brazil",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for data plan Brazil."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3887324580000004
+    },
+    {
+      "index": 32,
+      "message": "Nintendo gift card worth 75 dirhams",
+      "expected": {
+        "intent": "search",
+        "query": "Nintendo gift card",
+        "maxPrice": 75,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Nintendo gift card under 75 AED."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Nintendo gift card\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Nintendo gift card.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Nintendo gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Nintendo gift card."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Nintendo gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Nintendo gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.38921500000000014
+    },
+    {
+      "index": 33,
+      "message": "please search for a hiking jacket",
+      "expected": {
+        "intent": "search",
+        "query": "hiking jacket",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for hiking jacket."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"hiking jacket\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for hiking jacket.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "hiking jacket",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for hiking jacket."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "hiking jacket",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for hiking jacket."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.38465449999999873
+    },
+    {
+      "index": 34,
+      "message": "a 3 GB Greece eSIM",
+      "expected": {
+        "intent": "search",
+        "query": "3GB eSIM Greece",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3GB eSIM Greece."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"3 GB Greece eSIM\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for 3 GB Greece eSIM.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "3 GB Greece eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Greece eSIM."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "3 GB Greece eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Greece eSIM."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4224320830000015
+    },
+    {
+      "index": 35,
+      "message": "a 3 GB Indonesia eSIM",
+      "expected": {
+        "intent": "search",
+        "query": "3GB eSIM Indonesia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3GB eSIM Indonesia."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"3 GB Indonesia eSIM\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for 3 GB Indonesia eSIM.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "3 GB Indonesia eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Indonesia eSIM."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "3 GB Indonesia eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Indonesia eSIM."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4262199159999982
+    },
+    {
+      "index": 36,
+      "message": "Zomato charged me $7",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Zomato",
+        "amount": "$7",
+        "reply": "Noting $7 at Zomato."
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"Zomato\", \"amount\": \"$7\", \"reply\": \"Noting $7 at Zomato.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Zomato",
+        "amount": "$7",
+        "reply": "Noting $7 at Zomato."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Zomato",
+        "amount": "$7",
+        "reply": "Note $7 at Zomato?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4211025000000009
+    },
+    {
+      "index": 37,
+      "message": "Etisalat charged me $7",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Etisalat",
+        "amount": "$7",
+        "reply": "Noting $7 at Etisalat."
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"Etisalat\", \"amount\": \"$7\", \"reply\": \"Noting $7 at Etisalat.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Etisalat",
+        "amount": "$7",
+        "reply": "Noting $7 at Etisalat."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Etisalat",
+        "amount": "$7",
+        "reply": "Note $7 at Etisalat?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.424781041000002
+    },
+    {
+      "index": 38,
+      "message": "show me noise cancelling earbuds below 400 AED",
+      "expected": {
+        "intent": "search",
+        "query": "noise cancelling earbuds",
+        "maxPrice": 400,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for noise cancelling earbuds under 400 AED."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"noise cancelling earbuds\", \"maxPrice\": 400, \"currency\": \"AED\", \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for noise cancelling earbuds under 400 AED.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "noise cancelling earbuds",
+        "maxPrice": 400,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for noise cancelling earbuds under 400 AED."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "noise cancelling earbuds",
+        "maxPrice": 400,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for noise cancelling earbuds."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.49908341699999803
+    },
+    {
+      "index": 39,
+      "message": "Xbox gift card worth 75 dirhams",
+      "expected": {
+        "intent": "search",
+        "query": "Xbox gift card",
+        "maxPrice": 75,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Xbox gift card under 75 AED."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Xbox gift card\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Xbox gift card.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Xbox gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Xbox gift card."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Xbox gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Xbox gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3878615419999987
+    },
+    {
+      "index": 40,
+      "message": "a 3 GB Vietnam eSIM",
+      "expected": {
+        "intent": "search",
+        "query": "3GB eSIM Vietnam",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3GB eSIM Vietnam."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"3 GB Vietnam eSIM\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for 3 GB Vietnam eSIM.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "3 GB Vietnam eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Vietnam eSIM."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "3 GB Vietnam eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Vietnam eSIM."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4244290000000001
+    },
+    {
+      "index": 41,
+      "message": "a blender up to 25 USD",
+      "expected": {
+        "intent": "search",
+        "query": "blender",
+        "maxPrice": 25,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for blender under 25 USD."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"blender\", \"maxPrice\": 25, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for blender under 25 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "blender",
+        "maxPrice": 25,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for blender under 25 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "blender",
+        "maxPrice": 25,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for blender."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.42704325000000243
+    },
+    {
+      "index": 42,
+      "message": "a 3 GB Brazil eSIM",
+      "expected": {
+        "intent": "search",
+        "query": "3GB eSIM Brazil",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3GB eSIM Brazil."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"3 GB Brazil eSIM\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for 3 GB Brazil eSIM.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "3 GB Brazil eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Brazil eSIM."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "3 GB Brazil eSIM",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for 3 GB Brazil eSIM."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.4266751250000016
+    },
+    {
+      "index": 43,
+      "message": "buy a Sephora card for my nephew",
+      "expected": {
+        "intent": "search",
+        "query": "Sephora gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Sephora gift card."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Sephora gift card\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Sephora gift card.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Sephora gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Sephora gift card."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Sephora gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Sephora gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3982219999999979
+    },
+    {
+      "index": 44,
+      "message": "send 50 AED to my brother",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": ""
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"brother\", \"amount\": \"50 AED\", \"reply\": \"Noting 50 AED at brother.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "brother",
+        "amount": "50 AED",
+        "reply": "Noting 50 AED at brother."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "brother",
+        "amount": "50 AED",
+        "reply": "Note 50 AED at brother?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.46203754200000186
+    },
+    {
+      "index": 45,
+      "message": "bye",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": ""
+      },
+      "text": "{\"intent\": \"other\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"\", \"amount\": \"\", \"reply\": \"I can only search for products or note a payment.\"}",
+      "parsed": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "I can only search for products or note a payment."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "I can only search for products or note a payment."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.3969717090000013
+    },
+    {
+      "index": 46,
+      "message": "Xbox gift card worth 150 dirhams",
+      "expected": {
+        "intent": "search",
+        "query": "Xbox gift card",
+        "maxPrice": 150,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Xbox gift card under 150 AED."
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Microsoft Xbox gift card\", \"maxPrice\": 150, \"currency\": \"AED\", \"merchant\": \"\", \"amount\": \"\", \"reply\": \"Searching for Microsoft Xbox gift card under 150 AED.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Microsoft Xbox gift card",
+        "maxPrice": 150,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Microsoft Xbox gift card under 150 AED."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Xbox gift card",
+        "maxPrice": 150,
+        "currency": "AED",
+        "merchant": "",
+        "amount": "",
+        "reply": "Searching for Xbox gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.5005298330000005
+    },
+    {
+      "index": 47,
+      "message": "spent 64 AED at Bolt today",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Bolt",
+        "amount": "64 AED",
+        "reply": "Noting 64 AED at Bolt."
+      },
+      "text": "{\"intent\": \"paid\", \"query\": \"\", \"maxPrice\": null, \"currency\": null, \"merchant\": \"Bolt\", \"amount\": \"64 AED\", \"reply\": \"Noting 64 AED at Bolt.\"}",
+      "parsed": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Bolt",
+        "amount": "64 AED",
+        "reply": "Noting 64 AED at Bolt."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Bolt",
+        "amount": "64 AED",
+        "reply": "Note 64 AED at Bolt?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 0.45208983299999816
+    }
+  ],
+  "modelLoadSeconds": 2.096719125,
+  "total": 48,
+  "intentCorrect": 47,
+  "fullCorrect": 38,
+  "parseFailed": 0,
+  "noPriceSearches": 22,
+  "invented": 0,
+  "inventedRaw": 0,
+  "byIntent": {
+    "search": "25/34",
+    "paid": "9/9",
+    "other": "4/5"
+  },
+  "peakWorkerRssMb": 1831,
+  "finishedAt": "2026-11-23T04:10:01.269Z"
+}
