@@ -1,0 +1,2549 @@
+{
+  "label": "run-2b-mixed-v2-step0600",
+  "caseSet": "v2validation",
+  "model": "QWEN3_5_2B_MULTIMODAL_Q8_0",
+  "modelConfig": {
+    "device": "gpu",
+    "ctx_size": 1024,
+    "lora": "/Users/nicolasarnedo/nest-v2/.claude/worktrees/agent-a5e64bb1fa942e2bf/classifier/adapters/run-2b-mixed-v2/checkpoints/checkpoint_step_00000600/model.gguf"
+  },
+  "generationParams": {
+    "temp": 0,
+    "predict": 192,
+    "reasoning_budget": 0
+  },
+  "startedAt": "2026-11-23T01:54:51.201Z",
+  "cases": [
+    {
+      "index": 0,
+      "message": "soundbar budget 65 AED",
+      "expected": {
+        "intent": "search",
+        "query": "soundbar",
+        "maxPrice": 65,
+        "currency": "AED",
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"sound bar budget 65 AED\", \"maxPrice\": 65,\"currency\": \"USD\", \"merchant\": \"sound bar budget 65 AED\", \"amount\": \"USD\", \"reply\": \"Searching for sound bar budget 65 AEDED.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "sound bar budget 65 AED",
+        "maxPrice": 65,
+        "currency": "USD",
+        "merchant": "sound bar budget 65 AED",
+        "amount": "USD",
+        "reply": "Searching for sound bar budget 65 AEDED."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "sound budget 65 AED",
+        "maxPrice": 65,
+        "currency": "USD",
+        "merchant": "sound bar budget 65 AED",
+        "amount": "USD",
+        "reply": "Searching for sound budget 65 AED."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.105141541999999
+    },
+    {
+      "index": 1,
+      "message": "10GB eSIM for Bahrain",
+      "expected": {
+        "intent": "search",
+        "query": "10GB eSIM Bahrain",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"eSIM Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain\", \"maxPrice\": 10, \"currency\": \"USD\", \"merchant\": \"e Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain\", \"amount\": \"10GBGB eSIM Bahrain Bahrain Bahrain Bah岚\", \"reply\": \"Searching for e Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain濱\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "eSIM Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain",
+        "maxPrice": 10,
+        "currency": "USD",
+        "merchant": "e Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain",
+        "amount": "10GBGB eSIM Bahrain Bahrain Bahrain Bah岚",
+        "reply": "Searching for e Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain濱"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "eSIM Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain",
+        "maxPrice": 10,
+        "currency": "USD",
+        "merchant": "e Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain",
+        "amount": "10GBGB eSIM Bahrain Bahrain Bahrain Bah岚",
+        "reply": "Searching for eSIM Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": true,
+      "inventedRaw": true,
+      "seconds": 5.414493833
+    },
+    {
+      "index": 2,
+      "message": "need an esim for Croatia",
+      "expected": {
+        "intent": "search",
+        "query": "eSIM Croatia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"eism Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Croat Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia\", \"amount\": \"Croat Croatia Croatia Croatia Croatia\", \"reply\": \"search for Croat Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "eism Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Croat Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "amount": "Croat Croatia Croatia Croatia Croatia",
+        "reply": "search for Croat Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Croat Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "amount": "Croat Croatia Croatia Croatia Croatia",
+        "reply": "Searching for Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 5.038118457999999
+    },
+    {
+      "index": 3,
+      "message": "Rakuten voucher please",
+      "expected": {
+        "intent": "search",
+        "query": "Rakuten gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Rakuten voucher\", \"maxPrice\": 100, \"currency\": \"USD\", \"merchant\": \"Rakuten voucher\", \"amount\": \"Rakuten voucher\", \"reply\": \"Searching for Rakuten voucher under 100 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Rakuten voucher",
+        "maxPrice": 100,
+        "currency": "USD",
+        "merchant": "Rakuten voucher",
+        "amount": "Rakuten voucher",
+        "reply": "Searching for Rakuten voucher under 100 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Rakuten voucher",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Rakuten voucher",
+        "amount": "Rakuten voucher",
+        "reply": "Searching for Rakuten voucher."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 3.4110060840000007
+    },
+    {
+      "index": 4,
+      "message": "I'm travelling to Peru next week, need mobile data",
+      "expected": {
+        "intent": "search",
+        "query": "mobile data Peru",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Perropero Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru\", \"maxPrice\": 11000, \"currency\": \"USD\", \"merchant\": \"Perro Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru USD\", \"amount\": \"11000\", \"reply\": \"Searching for Perro Peru Peru Peru Peru USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Perropero Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru",
+        "maxPrice": 11000,
+        "currency": "USD",
+        "merchant": "Perro Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru USD",
+        "amount": "11000",
+        "reply": "Searching for Perro Peru Peru Peru Peru USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Perro Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru USD",
+        "amount": "11000",
+        "reply": "Searching for Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru Peru."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 6.392619792000001
+    },
+    {
+      "index": 5,
+      "message": "roaming data for Bahrain",
+      "expected": {
+        "intent": "search",
+        "query": "roaming data Bahrain",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"Bahrain Bahrain Bahrain Bahrain Bahrain\", \"reply\": \"Searching for Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain BA\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "Bahrain Bahrain Bahrain Bahrain Bahrain",
+        "reply": "Searching for Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain BA"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "Bahrain Bahrain Bahrain Bahrain Bahrain",
+        "reply": "Searching for Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain Bahrain."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 4.5727044160000005
+    },
+    {
+      "index": 6,
+      "message": "Jumia gift card",
+      "expected": {
+        "intent": "search",
+        "query": "Jumia gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"jumia gift card\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Jumia gift card\", \"amount\": \"Jumia gift card\", \"reply\": \"search for Jumia gift card under 120 USD currency.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "jumia gift card",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Jumia gift card",
+        "amount": "Jumia gift card",
+        "reply": "search for Jumia gift card under 120 USD currency."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "jumia gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Jumia gift card",
+        "amount": "Jumia gift card",
+        "reply": "Searching for jumia gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 3.959346999999998
+    },
+    {
+      "index": 7,
+      "message": "roaming data for Croatia",
+      "expected": {
+        "intent": "search",
+        "query": "roaming data Croatia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \" Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \" Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia\", \"amount\": \"Croat Croatia Croatia Croatia Croatia\", \"reply\": \"Searching for Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia GB\"}",
+      "parsed": {
+        "intent": "search",
+        "query": " Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": " Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "amount": "Croat Croatia Croatia Croatia Croatia",
+        "reply": "Searching for Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia GB"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": " Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": " Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "amount": "Croat Croatia Croatia Croatia Croatia",
+        "reply": "Searching for  Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 4.491490084000005
+    },
+    {
+      "index": 8,
+      "message": "looking for an e-reader",
+      "expected": {
+        "intent": "search",
+        "query": "e-reader",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"e-e-processor\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"e-e processor\", \"amount\": \"120 USD\", \"reply\": \"Searching for e-e processor.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "e-e-processor",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "e-e processor",
+        "amount": "120 USD",
+        "reply": "Searching for e-e processor."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 3.801386541
+    },
+    {
+      "index": 9,
+      "message": "Search tripod",
+      "expected": {
+        "intent": "search",
+        "query": "tripod",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \" tripod\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \" tripod\", \"reply\": \"search for tripod under 120 USD units under 120 USD USD at tripod.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": " tripod",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": " tripod",
+        "reply": "search for tripod under 120 USD units under 120 USD USD at tripod."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": " tripod",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": " tripod",
+        "reply": "Searching for  tripod."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 3.020371833000005
+    },
+    {
+      "index": 10,
+      "message": "toaster",
+      "expected": {
+        "intent": "search",
+        "query": "toaster",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"stirizing store product\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"Stirizing store product\", \"reply\": \"Searching for Stiring store product.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "stirizing store product",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "Stirizing store product",
+        "reply": "Searching for Stiring store product."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 3.5109742499999994
+    },
+    {
+      "index": 11,
+      "message": "i wanna buy a toaster",
+      "expected": {
+        "intent": "search",
+        "query": "toaster",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \" toaster toaster\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"i toaster toaster\", \"amount\": \"Tesla\", \"reply\": \"Tesla's own toaster toaster storage\"}",
+      "parsed": {
+        "intent": "search",
+        "query": " toaster toaster",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "i toaster toaster",
+        "amount": "Tesla",
+        "reply": "Tesla's own toaster toaster storage"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": " toaster toaster",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "i toaster toaster",
+        "amount": "Tesla",
+        "reply": "Searching for  toaster toaster."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 2.426296042000002
+    },
+    {
+      "index": 12,
+      "message": "eSIM for Croatia",
+      "expected": {
+        "intent": "search",
+        "query": "eSIM Croatia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \" Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \" Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia\", \"amount\": \"Croat Croatia Croatia Croatia Croatia\", \"reply\": \"Searching for Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia GB\"}",
+      "parsed": {
+        "intent": "search",
+        "query": " Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": " Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "amount": "Croat Croatia Croatia Croatia Croatia",
+        "reply": "Searching for Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia GB"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": " Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": " Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia",
+        "amount": "Croat Croatia Croatia Croatia Croatia",
+        "reply": "Searching for  Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia Croatia."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 4.809023999999997
+    },
+    {
+      "index": 13,
+      "message": "pillow",
+      "expected": {
+        "intent": "search",
+        "query": "pillow",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"pillow\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"pillow\", \"reply\": \"search for product maxPricea 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "pillow",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "pillow",
+        "reply": "search for product maxPricea 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "pillow",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "pillow",
+        "reply": "Searching for pillow."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 3.6024347079999934
+    },
+    {
+      "index": 14,
+      "message": "spent 96.60 AED at Pinza! today",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Pinza!",
+        "amount": "96.60 AED"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Pinzo\", \"maxPrice\": 96.60, \"currency\": \"USD\", \"merchant\": \"Pinzo\", \"amount\": \"96.60 AED\", \"reply\": \"Searching for Pinzo.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Pinzo",
+        "maxPrice": 96.6,
+        "currency": "USD",
+        "merchant": "Pinzo",
+        "amount": "96.60 AED",
+        "reply": "Searching for Pinzo."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.113301542000001
+    },
+    {
+      "index": 15,
+      "message": "just spent 25 dirhams on Wingstop",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Wingstop",
+        "amount": "25 dirhams"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"wingstop\", \"maxPrice\": 25, \"currency\": \"USD\", \"merchant\": \"wingstop\", \"amount\": \"25\", \"reply\": \"search for query wingstop 25 USDA.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "wingstop",
+        "maxPrice": 25,
+        "currency": "USD",
+        "merchant": "wingstop",
+        "amount": "25",
+        "reply": "search for query wingstop 25 USDA."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "wingstop",
+        "maxPrice": 25,
+        "currency": "USD",
+        "merchant": "wingstop",
+        "amount": "25",
+        "reply": "Searching for wingstop."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.5434635000000054
+    },
+    {
+      "index": 16,
+      "message": "bought lunch at Fiverr for 475 AED",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Fiverr",
+        "amount": "475 AED"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"biverryellot Fiverrellot 475 AED\", \"maxPrice\": 475, \"currency\": \"USD\", \"merchant\": \"Fiverrellot 475 AED\", \"amount\": \"biverryellot 475 AEDED\", \"reply\": \"Searching for biverryellot 475 AEDED.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "biverryellot Fiverrellot 475 AED",
+        "maxPrice": 475,
+        "currency": "USD",
+        "merchant": "Fiverrellot 475 AED",
+        "amount": "biverryellot 475 AEDED",
+        "reply": "Searching for biverryellot 475 AEDED."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "475 AED",
+        "maxPrice": 475,
+        "currency": "USD",
+        "merchant": "Fiverrellot 475 AED",
+        "amount": "biverryellot 475 AEDED",
+        "reply": "Searching for 475 AED."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.406264249999993
+    },
+    {
+      "index": 17,
+      "message": "I just paid 38 dirhams at Motion Gate",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Motion Gate",
+        "amount": "38 dirhams"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Motion Gate Gate gate gate\", \"maxPrice\": 38, \"currency\": \"USD\", \"merchant\": \"Motion Gate gate gate gate\", \"amount\": \"38\", \"reply\": \"Searching for Motion Gate gate gate gate under 38 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Motion Gate Gate gate gate",
+        "maxPrice": 38,
+        "currency": "USD",
+        "merchant": "Motion Gate gate gate gate",
+        "amount": "38",
+        "reply": "Searching for Motion Gate gate gate gate under 38 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Motion Gate Gate gate gate",
+        "maxPrice": 38,
+        "currency": "USD",
+        "merchant": "Motion Gate gate gate gate",
+        "amount": "38",
+        "reply": "Searching for Motion Gate Gate gate gate."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.141996834000005
+    },
+    {
+      "index": 18,
+      "message": "paid $25 to Fiverr",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Fiverr",
+        "amount": "$25"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Fiverrerr\", \"maxPrice\": 25, \"currency\": \"USD\", \"merchant\": \"Fiverrerrerr\", \"amount\": \"Fiverrerrerrerr\", \"reply\": \"Searching for Fiverrerrerrerrerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Fiverrerr",
+        "maxPrice": 25,
+        "currency": "USD",
+        "merchant": "Fiverrerrerr",
+        "amount": "Fiverrerrerrerr",
+        "reply": "Searching for Fiverrerrerrerrerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 6.434366207999992
+    },
+    {
+      "index": 19,
+      "message": "paid Home Centre 475 AED",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Home Centre",
+        "amount": "475 AED"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Home Centre 475 AED\", \"maxPrice\": 475, \"currency\": \"USD\", \"merchant\": \"Home Centre 475 AEDED\", \"amount\": \"Hive Centre 475 AEDED\", \"reply\": \"Searching for Home Centre 475 AEDEDED.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Home Centre 475 AED",
+        "maxPrice": 475,
+        "currency": "USD",
+        "merchant": "Home Centre 475 AEDED",
+        "amount": "Hive Centre 475 AEDED",
+        "reply": "Searching for Home Centre 475 AEDEDED."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Home Centre 475 AED",
+        "maxPrice": 475,
+        "currency": "USD",
+        "merchant": "Home Centre 475 AEDED",
+        "amount": "Hive Centre 475 AEDED",
+        "reply": "Searching for Home Centre 475 AED."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.522703292000005
+    },
+    {
+      "index": 20,
+      "message": "paid $60 to Pinza!",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Pinza!",
+        "amount": "$60"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Pinzazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoa\", \"maxPrice\": 100, \"currency\": \"USD\", \"merchant\": \"Pinzooyazoaoyazoaoyazoaoyaazoazoyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazo丫\", \"amount\": \"Pinzooyazoaoyaazooyaazooyaazooyaazooya-y\", \"reply\": \"Searching for Pinzooyazoaoyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaoyaazooyaoyaazooyaoyaazooyaoyaazooyaoyaazooyaoyaazooya\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Pinzazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoaoyazoa",
+        "maxPrice": 100,
+        "currency": "USD",
+        "merchant": "Pinzooyazoaoyazoaoyazoaoyaazoazoyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazo丫",
+        "amount": "Pinzooyazoaoyaazooyaazooyaazooyaazooya-y",
+        "reply": "Searching for Pinzooyazoaoyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaazooyaoyaazooyaoyaazooyaoyaazooyaoyaazooyaoyaazooyaoyaazooya"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 9.554201917000013
+    },
+    {
+      "index": 21,
+      "message": "Glovo took 75 AED from my card",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Glovo",
+        "amount": "75 AED"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Glovo took 75 AED\", \"maxPrice\": 75, \"currency\": \"USD\", \"merchant\": \"Glovo\", \"amount\": \"Glovo\", \"reply\": \"Searching for Glovo took 75 AED at Glovo.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Glovo took 75 AED",
+        "maxPrice": 75,
+        "currency": "USD",
+        "merchant": "Glovo",
+        "amount": "Glovo",
+        "reply": "Searching for Glovo took 75 AED at Glovo."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Glovo took 75 AED",
+        "maxPrice": 75,
+        "currency": "USD",
+        "merchant": "Glovo",
+        "amount": "Glovo",
+        "reply": "Searching for Glovo took 75 AED."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.179723249999996
+    },
+    {
+      "index": 22,
+      "message": "paid Al Safadi 18 AED",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Al Safadi",
+        "amount": "18 AED"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Al Safadi\", \"maxPrice\": 18, \"currency\": \"USD\", \"merchant\": \"Al Safadi\", \"amount\": \"Al Safadi\", \"reply\": \"Searching for Al Safadi under 18 AEDED.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Al Safadi",
+        "maxPrice": 18,
+        "currency": "USD",
+        "merchant": "Al Safadi",
+        "amount": "Al Safadi",
+        "reply": "Searching for Al Safadi under 18 AEDED."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Al Safadi",
+        "maxPrice": 18,
+        "currency": "USD",
+        "merchant": "Al Safadi",
+        "amount": "Al Safadi",
+        "reply": "Searching for Al Safadi."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.057910124999995
+    },
+    {
+      "index": 23,
+      "message": "paid 12 dhs at Circle K this morning",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Circle K",
+        "amount": "12 dhs"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Circle K K K K\", \"maxPrice\": 12, \"currency\": \"USD\", \"merchant\": \"Circle K K K K\", \"amount\": \"12 dhsds\", \"reply\": \"Searching for Circle K K K K K K under 12 dhsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsd\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Circle K K K K",
+        "maxPrice": 12,
+        "currency": "USD",
+        "merchant": "Circle K K K K",
+        "amount": "12 dhsds",
+        "reply": "Searching for Circle K K K K K K under 12 dhsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsdsd"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Circle K K K K",
+        "maxPrice": 12,
+        "currency": "USD",
+        "merchant": "Circle K K K K",
+        "amount": "12 dhsds",
+        "reply": "Searching for Circle K K K K."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 7.056969375
+    },
+    {
+      "index": 24,
+      "message": "38.75 AED at Joe & The Juice just now",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Joe & The Juice",
+        "amount": "38.75 AED"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Joe & The Juice\", \"maxPrice\": 38.75, \"currency\": \"USD\", \"merchant\": \"Joe & The Juice\", \"amount\": \"38.75 AED\", \"reply\": \"Searching for Joe & The Juice.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Joe & The Juice",
+        "maxPrice": 38.75,
+        "currency": "USD",
+        "merchant": "Joe & The Juice",
+        "amount": "38.75 AED",
+        "reply": "Searching for Joe & The Juice."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Joe & The Juice",
+        "maxPrice": 38.75,
+        "currency": "USD",
+        "merchant": "Joe & The Juice",
+        "amount": "38.75 AED",
+        "reply": "Searching for Joe & The Juice."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.103268333999993
+    },
+    {
+      "index": 25,
+      "message": "note 55 USD for Circle K",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Circle K",
+        "amount": "55 USD"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Circle K K K K\", \"maxPrice\": 55, \"currency\": \"USD\", \"merchant\": \"Circle K K K K\", \"amount\": \"55 USD\", \"reply\": \"Searching for Circle K K K K K K USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Circle K K K K",
+        "maxPrice": 55,
+        "currency": "USD",
+        "merchant": "Circle K K K K",
+        "amount": "55 USD",
+        "reply": "Searching for Circle K K K K K K USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Circle K K K K",
+        "maxPrice": 55,
+        "currency": "USD",
+        "merchant": "Circle K K K K",
+        "amount": "55 USD",
+        "reply": "Searching for Circle K K K K."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.7775977920000003
+    },
+    {
+      "index": 26,
+      "message": "what is my spending limit",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"margaroda cheese sales product\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Margaroda cheese sales product\", \"amount\": \"Margaroda cheese sales product\", \"reply\": \"search for Margaroda cheese sales product under 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "margaroda cheese sales product",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Margaroda cheese sales product",
+        "amount": "Margaroda cheese sales product",
+        "reply": "search for Margaroda cheese sales product under 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.626714625000008
+    },
+    {
+      "index": 27,
+      "message": "what is the news today",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"news photo product\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"news photo\", \"reply\": \"search for products maxPricea 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "news photo product",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "news photo",
+        "reply": "search for products maxPricea 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "news",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "news photo",
+        "reply": "Searching for news."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.435739916000006
+    },
+    {
+      "index": 28,
+      "message": "good afternoon",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"good afternoon\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"120\", \"reply\": \"search for products maxPricea 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "good afternoon",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "120",
+        "reply": "search for products maxPricea 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "good afternoon",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "120",
+        "reply": "Searching for good afternoon."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.184758916000006
+    },
+    {
+      "index": 29,
+      "message": "show me my card number",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"card card number\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"card card number\", \"amount\": \"120\", \"reply\": \"search for query card card number under 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "card card number",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "card card number",
+        "amount": "120",
+        "reply": "search for query card card number under 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "card card number",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "card card number",
+        "amount": "120",
+        "reply": "Searching for card card number."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.5619518339999923
+    },
+    {
+      "index": 30,
+      "message": "find me a brunch restaurant in al barsha",
+      "expected": {
+        "intent": "search",
+        "query": "brunch restaurant al barsha",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"brunch restaurant al bar sha restaurant\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"al bar sha restaurant\", \"amount\": \"120\", \"reply\": \"Searching for brunch restaurant al bar sha restaurant.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "brunch restaurant al bar sha restaurant",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "al bar sha restaurant",
+        "amount": "120",
+        "reply": "Searching for brunch restaurant al bar sha restaurant."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "brunch restaurant al bar restaurant",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "al bar sha restaurant",
+        "amount": "120",
+        "reply": "Searching for brunch restaurant al bar restaurant."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 3.464711874999979
+    },
+    {
+      "index": 31,
+      "message": "e-reader for less than seventy dollars",
+      "expected": {
+        "intent": "search",
+        "query": "e-reader",
+        "maxPrice": 70,
+        "currency": "USD",
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"e-reader\", \"maxPrice\": 70, \"currency\": \"USD\", \"merchant\": \"e-reader\", \"amount\": \"70 USD\", \"reply\": \"search for 70 USD under 70 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "e-reader",
+        "maxPrice": 70,
+        "currency": "USD",
+        "merchant": "e-reader",
+        "amount": "70 USD",
+        "reply": "search for 70 USD under 70 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "e-reader",
+        "maxPrice": 70,
+        "currency": "USD",
+        "merchant": "e-reader",
+        "amount": "70 USD",
+        "reply": "Searching for e-reader."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.6035264170000154
+    },
+    {
+      "index": 32,
+      "message": "I just paid forty five dollars at Fiverr.",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Fiverr",
+        "amount": "forty five dollars"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Fiverrersford Ford Ford Ford Ford Ford\", \"maxPrice\": 45, \"currency\": \"USD\", \"merchant\": \"Fiverrersford Ford Ford Ford Ford Ford\", \"amount\": \"45 USD\", \"reply\": \"Searching for Fiverrersford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Fording\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Fiverrersford Ford Ford Ford Ford Ford",
+        "maxPrice": 45,
+        "currency": "USD",
+        "merchant": "Fiverrersford Ford Ford Ford Ford Ford",
+        "amount": "45 USD",
+        "reply": "Searching for Fiverrersford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Ford Fording"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 5.09940949999998
+    },
+    {
+      "index": 33,
+      "message": "I need a soundbar under thirty dirhams.",
+      "expected": {
+        "intent": "search",
+        "query": "soundbar",
+        "maxPrice": 30,
+        "currency": "AED",
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"soundbar under 30 USD USDies a 20000\", \"maxPrice\": 30, \"currency\": \"USD\", \"merchant\": \"Soundbar\", \"amount\": \"30 USD USD\", \"reply\": \"Searching for Soundbar under 30 USD USD USD USD at Soundbar under 30 USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "soundbar under 30 USD USDies a 20000",
+        "maxPrice": 30,
+        "currency": "USD",
+        "merchant": "Soundbar",
+        "amount": "30 USD USD",
+        "reply": "Searching for Soundbar under 30 USD USD USD USD at Soundbar under 30 USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD USD"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "soundbar under 30 a",
+        "maxPrice": 30,
+        "currency": "USD",
+        "merchant": "Soundbar",
+        "amount": "30 USD USD",
+        "reply": "Searching for soundbar under 30 a."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 5.945818375000003
+    },
+    {
+      "index": 34,
+      "message": "Hello? Hello.",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Hello hello\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"Hello hello\", \"reply\": \"Searching for Hello hello under 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Hello hello",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "Hello hello",
+        "reply": "Searching for Hello hello under 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Hello hello",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "Hello hello",
+        "reply": "Searching for Hello hello."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.0686404160000094
+    },
+    {
+      "index": 35,
+      "message": "toaster for less than three hundred dollars",
+      "expected": {
+        "intent": "search",
+        "query": "toaster",
+        "maxPrice": 300,
+        "currency": "USD",
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"stirbarco less 300 USD USD\", \"maxPrice\": 300, \"currency\": \"USD\", \"merchant\": \"Stirbarco less 300 USD USD\", \"amount\": \"Stirbarco less 300 USD USD\", \"reply\": \"Searching for Stirbarco 300 USD USD USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "stirbarco less 300 USD USD",
+        "maxPrice": 300,
+        "currency": "USD",
+        "merchant": "Stirbarco less 300 USD USD",
+        "amount": "Stirbarco less 300 USD USD",
+        "reply": "Searching for Stirbarco 300 USD USD USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "less",
+        "maxPrice": 300,
+        "currency": "USD",
+        "merchant": "Stirbarco less 300 USD USD",
+        "amount": "Stirbarco less 300 USD USD",
+        "reply": "Searching for less."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 5.164017542000016
+    },
+    {
+      "index": 36,
+      "message": "paid 120 a e d at glovo",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "glovo",
+        "amount": "120 a e d"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"globobo\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"globobo\", \"amount\": \"120 a e d d\", \"reply\": \"Searching for globobo.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "globobo",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "globobo",
+        "amount": "120 a e d d",
+        "reply": "Searching for globobo."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 2.7549904999999852
+    },
+    {
+      "index": 37,
+      "message": "Okay, I spent 120 dirhams at kiwi.com this morning.",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "kiwi.com",
+        "amount": "120 dirhams"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"kiwi steam\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Kiwi steam\", \"amount\": \"120\", \"reply\": \"Searching for kiwi steam under 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "kiwi steam",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Kiwi steam",
+        "amount": "120",
+        "reply": "Searching for kiwi steam under 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "kiwi",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Kiwi steam",
+        "amount": "120",
+        "reply": "Searching for kiwi."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.067779915999999
+    },
+    {
+      "index": 38,
+      "message": "any good brunch restaurants in Al Barsha?",
+      "expected": {
+        "intent": "search",
+        "query": "brunch restaurants Al Barsha",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"brunch restaurant restaurants Al Barsha\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Al Barsha restaurant restaurants Al Bar sha restaurant\", \"amount\": \"AED\", \"reply\": \"search for AED studio restaurant restaurant restaurants AED studio restaurant restaurant studio restaurant studio restaurant studio restaurant studio restaurant\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "brunch restaurant restaurants Al Barsha",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Al Barsha restaurant restaurants Al Bar sha restaurant",
+        "amount": "AED",
+        "reply": "search for AED studio restaurant restaurant restaurants AED studio restaurant restaurant studio restaurant studio restaurant studio restaurant studio restaurant"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "brunch restaurant restaurants Al Barsha",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Al Barsha restaurant restaurants Al Bar sha restaurant",
+        "amount": "AED",
+        "reply": "Searching for brunch restaurant restaurants Al Barsha."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 4.627269249999983
+    },
+    {
+      "index": 39,
+      "message": "Greek-style grill food near City Walk",
+      "expected": {
+        "intent": "search",
+        "query": "Greek-style grill food City Walk",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Greek grill food city walk squares city walk squares city walk squares squares正方\",\"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Greek grill food city squares squares squares squares squares squares squares\", \"amount\": \"Greek grill food city squares squares sq\", \"reply\": \"search for products maxPricea 120 USD USD square squares squares squares squares squares squares squares squares squares squares 120 USD USD square squares 1200\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Greek grill food city walk squares city walk squares city walk squares squares正方",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Greek grill food city squares squares squares squares squares squares squares",
+        "amount": "Greek grill food city squares squares sq",
+        "reply": "search for products maxPricea 120 USD USD square squares squares squares squares squares squares squares squares squares squares 120 USD USD square squares 1200"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Greek grill food city walk city walk city walk",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Greek grill food city squares squares squares squares squares squares squares",
+        "amount": "Greek grill food city squares squares sq",
+        "reply": "Searching for Greek grill food city walk city walk city walk."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 6.454340333
+    },
+    {
+      "index": 40,
+      "message": "find me a restaurant in Nob Hill",
+      "expected": {
+        "intent": "search",
+        "query": "restaurant Nob Hill",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Nob Hill restaurant Nephili tree island Nephili restaurant Nephili restaurant N斐\",\"maxPrice\": 111, \"currency\": \"USD\", \"merchant\": \"Nobel restaurant Nephili restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔餐厅 N斐希尔\", \"amount\": \"Nobel restaurant N斐希尔 restaurant N斐希尔餐厅\", \"reply\": \"Nobel restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Nob Hill restaurant Nephili tree island Nephili restaurant Nephili restaurant N斐",
+        "maxPrice": 111,
+        "currency": "USD",
+        "merchant": "Nobel restaurant Nephili restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔餐厅 N斐希尔",
+        "amount": "Nobel restaurant N斐希尔 restaurant N斐希尔餐厅",
+        "reply": "Nobel restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔 restaurant"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Nob Hill restaurant restaurant restaurant N斐",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Nobel restaurant Nephili restaurant N斐希尔 restaurant N斐希尔 restaurant N斐希尔餐厅 N斐希尔",
+        "amount": "Nobel restaurant N斐希尔 restaurant N斐希尔餐厅",
+        "reply": "Searching for Nob Hill restaurant restaurant restaurant N斐."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 7.340393624999997
+    },
+    {
+      "index": 41,
+      "message": "I need a image generation agent",
+      "expected": {
+        "intent": "search",
+        "query": "image generation agent",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"image generation agent\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"image generation agent\", \"amount\": \"120\", \"reply\": \"Searching for image generation agent under 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "image generation agent",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "image generation agent",
+        "amount": "120",
+        "reply": "Searching for image generation agent under 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "image generation agent",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "image generation agent",
+        "amount": "120",
+        "reply": "Searching for image generation agent."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 3.0212173340000152
+    },
+    {
+      "index": 42,
+      "message": "I paid this receipt:\nYour card ending 6480 was used for AED 207.36 at GLOVO on 3 Oct 2026 08:28. Available limit AED 4928.00",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "GLOVO",
+        "amount": "AED 207.36"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"GLOVOvo\", \"maxPrice\": 4928, \"currency\": \"USD\", \"merchant\": \"Independent groft store\", \"amount\": \"GLOvovovovovovo\", \"reply\": \"search for query for products under 4928 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "GLOVOvo",
+        "maxPrice": 4928,
+        "currency": "USD",
+        "merchant": "Independent groft store",
+        "amount": "GLOvovovovovovo",
+        "reply": "search for query for products under 4928 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.308190833
+    },
+    {
+      "index": 43,
+      "message": "I paid this receipt:\nCard payment Pinza! ~277.51 AED Points earned 66 Location Dubai, AE Category Eating out Date 5 Jan 2026 Payment method Online Time 16:12 Card .... 6175 Transaction type Purchase Fees 0.00 AED Authorisation code 506297 Reference number 089475334232 Report an issue",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Pinza!",
+        "amount": "277.51 AED"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Pinza\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Pinzo\", \"amount\": \"Pinzo\", \"reply\": \"Searching for Pinzo.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Pinza",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Pinzo",
+        "amount": "Pinzo",
+        "reply": "Searching for Pinzo."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Pinza",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Pinzo",
+        "amount": "Pinzo",
+        "reply": "Searching for Pinza."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 2.493056333000015
+    },
+    {
+      "index": 44,
+      "message": "I paid this receipt:\n< Back ~260.56 AED Pinza! Reference number 423078451133 Location Dubai, AE Exchange rate 1.0000 Statement October 2026 Points earned 86 Category Entertainment Payment method Apple Pay Date 9 Nov 2026 Time 22:16 Fees 0.00 AED Authorisation code 753793 Report an issue",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Pinza!",
+        "amount": "260.56 AED"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Apple Watch\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Apple Watch\", \"amount\": \"Apple Watch\", \"reply\": \"Searching for Apple WatchWATCH衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Apple Watch",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Apple Watch",
+        "amount": "Apple Watch",
+        "reply": "Searching for Apple WatchWATCH衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫衫"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Apple",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Apple Watch",
+        "amount": "Apple Watch",
+        "reply": "Searching for Apple."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 10.096576249999984
+    },
+    {
+      "index": 45,
+      "message": "I paid this receipt:\nThank you for visiting TAX INVOICE GLOVO TRN 100462013481540 13 Mar 2026 19:06 Parking 2h 15.50 Shampoo 3.25 Juice 14.25 Milk 1L 32.75 Subtotal 65.75 VAT 5% 3.29 Total AED 69.04 Card ************2751 No refund without receipt",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "GLOVO",
+        "amount": "AED 69.04"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Tesla\", \"maxPrice\": 1000, \"currency\": \"USD\", \"merchant\": \"Tesla\", \"amount\": \"Tesla\", \"reply\": \"Tesla's own Supercharger network\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Tesla",
+        "maxPrice": 1000,
+        "currency": "USD",
+        "merchant": "Tesla",
+        "amount": "Tesla",
+        "reply": "Tesla's own Supercharger network"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 2.5029245830000146
+    },
+    {
+      "index": 46,
+      "message": "I paid this receipt:\nTRN 100518281021685 Tax Invoice Viva Supermarket 20 Oct 2026 07:04 Parking 2h 6.25 Parking 2h 48.50 Karak 36.00 Latte 18.75 Milk 1L 9.25 Subtotal 118.75 VAT 5% 5.94 TOTAL 124.69 Card ************8164 Thank you",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Viva Supermarket",
+        "amount": "124.69"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Independent Supermarket Store\", \"maxPrice\": 12000, \"currency\": \"USD\", \"merchant\": \"Independent Supermarket Store\", \"amount\": \"12000\", \"reply\": \"Searching for Supermarket Store.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Independent Supermarket Store",
+        "maxPrice": 12000,
+        "currency": "USD",
+        "merchant": "Independent Supermarket Store",
+        "amount": "12000",
+        "reply": "Searching for Supermarket Store."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Supermarket",
+        "maxPrice": 12000,
+        "currency": "USD",
+        "merchant": "Independent Supermarket Store",
+        "amount": "12000",
+        "reply": "Searching for Supermarket."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.338656749999995
+    },
+    {
+      "index": 47,
+      "message": "I paid this receipt:\nCard payment Home Centre ~20.33 AED Date 5 Oct 2026 Reference number 408280401618 Category Entertainment Card .... 7306 Time 22:29 Location Dubai, AE Paid to Home Centre Authorisation code 161989 Payment method Google Pay Points earned 56 Report an issue Add a note Download receipt",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Home Centre",
+        "amount": "20.33 AED"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Independent hotel card\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Independent hotel card\", \"amount\": \"USD\", \"reply\": \"Searching for USD under 120 USD USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Independent hotel card",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Independent hotel card",
+        "amount": "USD",
+        "reply": "Searching for USD under 120 USD USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.785875042
+    },
+    {
+      "index": 48,
+      "message": "أريد شريحة بيانات في مصر",
+      "expected": {
+        "intent": "search",
+        "query": "شريحة بيانات مصر",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"شريحة بيانات مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر\", \"maxPrice\": 100, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"Sريحة بيانات مصر مصر مصر مصر مصر مصر مصر\", \"reply\": \"Searching for Shريحة بيانات مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر绍\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "شريحة بيانات مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر",
+        "maxPrice": 100,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "Sريحة بيانات مصر مصر مصر مصر مصر مصر مصر",
+        "reply": "Searching for Shريحة بيانات مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر绍"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "شريحة بيانات مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "Sريحة بيانات مصر مصر مصر مصر مصر مصر مصر",
+        "reply": "Searching for شريحة بيانات مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر مصر."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 6.272017167000013
+    },
+    {
+      "index": 49,
+      "message": "quiero una tarjeta regalo de Amazon",
+      "expected": {
+        "intent": "search",
+        "query": "tarjeta regalo Amazon",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Amazon gift card\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"Amazon gift card\", \"reply\": \"search for Amazon gift card under 120 USD currency sale under 120 USD USD at Amazon gift card under 120 USD USD at Amazon gift card under 120 USD USD at Amazon菲\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Amazon gift card",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "Amazon gift card",
+        "reply": "search for Amazon gift card under 120 USD currency sale under 120 USD USD at Amazon gift card under 120 USD USD at Amazon gift card under 120 USD USD at Amazon菲"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Amazon gift card",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "Amazon gift card",
+        "reply": "Searching for Amazon gift card."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 4.602935541000013
+    },
+    {
+      "index": 50,
+      "message": "busco unos auriculares inalámbricos",
+      "expected": {
+        "intent": "search",
+        "query": "auriculares inalámbricos",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"busco unos auriculares inalámicosondas\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"busco unos auriculares inalámicosondas\", \"reply\": \"search for busco unos auriculares inalámicosondasondasondasandosunosandosunosandosunosandosunosandosunosandosunosandosunosandosunosandosunosandosunosandosunosGD\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "busco unos auriculares inalámicosondas",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "busco unos auriculares inalámicosondas",
+        "reply": "search for busco unos auriculares inalámicosondasondasondasandosunosandosunosandosunosandosunosandosunosandosunosandosunosandosunosandosunosandosunosandosunosGD"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "busco unos auriculares",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "busco unos auriculares inalámicosondas",
+        "reply": "Searching for busco unos auriculares."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 5.558262125000009
+    },
+    {
+      "index": 51,
+      "message": "gasté 230 dirhams en Lulu ayer",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Lulu",
+        "amount": "230 dirhams"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"gastest gue斯特 café\", \"maxPrice\": 230, \"currency\": \"USD\", \"merchant\": \"gasteste café café\", \"amount\": \"230 USD\", \"reply\": \"Searching for gasteste café café café café café café café café café café café café café café café café café café café café café café café café café café café GB\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "gastest gue斯特 café",
+        "maxPrice": 230,
+        "currency": "USD",
+        "merchant": "gasteste café café",
+        "amount": "230 USD",
+        "reply": "Searching for gasteste café café café café café café café café café café café café café café café café café café café café café café café café café café café GB"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 4.8630239169999845
+    },
+    {
+      "index": 52,
+      "message": "أحتاج شاحن آيفون بأقل من 100 درهم",
+      "expected": {
+        "intent": "search",
+        "query": "شاحن آيفون",
+        "maxPrice": 100,
+        "currency": "AED",
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Independent garage shop\", \"maxPrice\": 100, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"Independent garage shop\", \"reply\": \"Searching for garage shop.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Independent garage shop",
+        "maxPrice": 100,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "Independent garage shop",
+        "reply": "Searching for garage shop."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 2.3638149170000107
+    },
+    {
+      "index": 53,
+      "message": "he pagado 30 dólares en Booking.com",
+      "expected": {
+        "intent": "paid",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Booking.com",
+        "amount": "30 dólares"
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Facebook booking.com\", \"maxPrice\": 30, \"currency\": \"USD\", \"merchant\": \"Facebook booking.com\", \"amount\": \"30 USD\", \"reply\": \"Searching for Facebook booking.com under 30 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Facebook booking.com",
+        "maxPrice": 30,
+        "currency": "USD",
+        "merchant": "Facebook booking.com",
+        "amount": "30 USD",
+        "reply": "Searching for Facebook booking.com under 30 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "booking.com",
+        "maxPrice": 30,
+        "currency": "USD",
+        "merchant": "Facebook booking.com",
+        "amount": "30 USD",
+        "reply": "Searching for booking.com."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.887694749999995
+    },
+    {
+      "index": 54,
+      "message": "أبحث عن سماعات لاسلكية",
+      "expected": {
+        "intent": "search",
+        "query": "سماعات لاسلكية",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"سماعات يعلو maxPrice\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"سماعات يعلو 120\", \"reply\": \"Searching for سماعات يلدوالون 120 USD centsигرفةاسعهاون 120 USD centsигرفةاسو 120 USD centsигرفةاسو 120 USD centsигرفةاسوهاو 120 USD centsигرفةاسوهاو 120 USD gs\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "سماعات يعلو maxPrice",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "سماعات يعلو 120",
+        "reply": "Searching for سماعات يلدوالون 120 USD centsигرفةاسعهاون 120 USD centsигرفةاسو 120 USD centsигرفةاسو 120 USD centsигرفةاسوهاو 120 USD centsигرفةاسوهاو 120 USD gs"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "سماعات",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "سماعات يعلو 120",
+        "reply": "Searching for سماعات."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 6.557340625000012
+    },
+    {
+      "index": 55,
+      "message": "ابحث لي عن حقيبة ظهر",
+      "expected": {
+        "intent": "search",
+        "query": "حقيبة ظهر",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"guitar\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"guitar\", \"reply\": \"search for guitar under 120 USD units under 120 USD USD at Guitarwood studio studio and nameing 120 USD USD under 120 USD USD at Guitarwood studio studio studio\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "guitar",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "guitar",
+        "reply": "search for guitar under 120 USD units under 120 USD USD at Guitarwood studio studio and nameing 120 USD USD under 120 USD USD at Guitarwood studio studio studio"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 4.703416167000017
+    },
+    {
+      "index": 56,
+      "message": "help me find my credit score",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"credit score\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"credit score\", \"amount\": \"USD\", \"reply\": \"Searching for credit score under 120).\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "credit score",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "credit score",
+        "amount": "USD",
+        "reply": "Searching for credit score under 120)."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "credit score",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "credit score",
+        "amount": "USD",
+        "reply": "Searching for credit score."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.066508540999988
+    },
+    {
+      "index": 57,
+      "message": "ve a correo electrónico y envía mensaje a",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"vereo correo email\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"vereo correo email email\", \"reply\": \"search for query ve maxPricea 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "vereo correo email",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "vereo correo email email",
+        "reply": "search for query ve maxPricea 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "correo",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "vereo correo email email",
+        "reply": "Searching for correo."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.706777749999979
+    },
+    {
+      "index": 58,
+      "message": "delete all events and tasks for today",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"delete product\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"diesel\", \"amount\": \"120\", \"reply\": \"Searching for diesel product under 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "delete product",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "diesel",
+        "amount": "120",
+        "reply": "Searching for diesel product under 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "delete",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "diesel",
+        "amount": "120",
+        "reply": "Searching for delete."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.1998807080000113
+    },
+    {
+      "index": 59,
+      "message": "I'm not sure why my card didn't work",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"card\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"card\", \"amount\": \"USD\", \"reply\": \"Searching for card under 120).\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "card",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "card",
+        "amount": "USD",
+        "reply": "Searching for card under 120)."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "What are you looking for?"
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.3142935830000204
+    },
+    {
+      "index": 60,
+      "message": "There is an odd payment in my statement",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"odd payment\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"odd payment\", \"amount\": \"120\", \"reply\": \"Searching for odd payment under 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "odd payment",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "odd payment",
+        "amount": "120",
+        "reply": "Searching for odd payment under 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "odd payment",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "odd payment",
+        "amount": "120",
+        "reply": "Searching for odd payment."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.175096375000023
+    },
+    {
+      "index": 61,
+      "message": "what is a good substitute for butter",
+      "expected": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"butter starter product\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"butter starter product\", \"amount\": \"Bitter starter product\", \"reply\": \"Searching for butter starter product under 120 USD.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "butter starter product",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "butter starter product",
+        "amount": "Bitter starter product",
+        "reply": "Searching for butter starter product under 120 USD."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "butter",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "butter starter product",
+        "amount": "Bitter starter product",
+        "reply": "Searching for butter."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 3.804823458000028
+    },
+    {
+      "index": 62,
+      "message": "Hey there. I'm in Portland, Oregon, with some friends for the night, and we're looking for a good place to eat some hamburgers. Could you recommend a spot or two?",
+      "expected": {
+        "intent": "search",
+        "query": "Portland Oregon hamburgers",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon\", \"amount\": \"Portland Oregon Oregon Oregon Oregon\", \"reply\": \"Searching for Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Odal\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon",
+        "amount": "Portland Oregon Oregon Oregon Oregon",
+        "reply": "Searching for Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Odal"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon",
+        "amount": "Portland Oregon Oregon Oregon Oregon",
+        "reply": "Searching for Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": true,
+      "inventedRaw": true,
+      "seconds": 5.230612250000005
+    },
+    {
+      "index": 63,
+      "message": "Can you suggest a good sushi restaurant",
+      "expected": {
+        "intent": "search",
+        "query": "sushi restaurant",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \" sushi restaurant restaurant restaurant restaurant\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"USD\", \"reply\": \"Searching for sushi restaurant restaurant restaurant restaurant.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": " sushi restaurant restaurant restaurant restaurant",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "USD",
+        "reply": "Searching for sushi restaurant restaurant restaurant restaurant."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": " sushi restaurant restaurant restaurant restaurant",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "USD",
+        "reply": "Searching for  sushi restaurant restaurant restaurant restaurant."
+      },
+      "intentOk": true,
+      "fieldsOk": true,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 2.950453333000012
+    },
+    {
+      "index": 64,
+      "message": "I'm looking for a restaurant in Tracy, California looking for a barbecue place.",
+      "expected": {
+        "intent": "search",
+        "query": "restaurant Tracy California barbecue",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"restaurant Tracy California Tennessee Tennessee\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"\", \"amount\": \"Tesla\", \"reply\": \"Searching for restaurant Tracy California Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee.\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "restaurant Tracy California Tennessee Tennessee",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "",
+        "amount": "Tesla",
+        "reply": "Searching for restaurant Tracy California Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee Tennessee."
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "restaurant Tracy California",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "Tesla",
+        "reply": "Searching for restaurant Tracy California."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 3.7422541670000062
+    },
+    {
+      "index": 65,
+      "message": "I'm looking for authentic New Orleans, something cheap, po' boys maybe.",
+      "expected": {
+        "intent": "search",
+        "query": "authentic New Orleans po boys",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"New Orleans New Orleans New Orleans New Orleans New Orleans New Orleans New橡木蛋\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"New Orleans New Orleans New Orleans New橡木蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋\", \"amount\": \"Netherlands New Orleans New Orleans New橡\", \"reply\": \"search for New Orleans New Orleans New橡木蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋蛋",
+      "parsed": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Sorry, I didn't get that. Try 'find me headphones under 300 dirhams'."
+      },
+      "parseFailed": true,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Sorry, I didn't get that. Try 'find me headphones under 300 dirhams'."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 9.916467040999967
+    },
+    {
+      "index": 66,
+      "message": "Hi, today I need help finding a restaurant to go eat at. Right now, I'm in Portland, Oregon. I'm looking for Indian food to eat.",
+      "expected": {
+        "intent": "search",
+        "query": "restaurant Portland Oregon Indian",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"restaurant Oregon Portland Oregon Oregon\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"Portland Oregon Oregon Oregon\", \"amount\": \"Oregon Oregon Oregon Oregon Oregon\", \"reply\": \"Searching for Oregon Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Odal\"}",
+      "parsed": {
+        "intent": "search",
+        "query": "restaurant Oregon Portland Oregon Oregon",
+        "maxPrice": 120,
+        "currency": "USD",
+        "merchant": "Portland Oregon Oregon Oregon",
+        "amount": "Oregon Oregon Oregon Oregon Oregon",
+        "reply": "Searching for Oregon Portland Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Oregon Odal"
+      },
+      "parseFailed": false,
+      "got": {
+        "intent": "search",
+        "query": "restaurant Oregon Portland Oregon Oregon",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "Portland Oregon Oregon Oregon",
+        "amount": "Oregon Oregon Oregon Oregon Oregon",
+        "reply": "Searching for restaurant Oregon Portland Oregon Oregon."
+      },
+      "intentOk": true,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": true,
+      "seconds": 4.961463875000016
+    },
+    {
+      "index": 67,
+      "message": "Hello, I'm looking for a place to eat. I'm in New Orleans, Louisiana. Since I'm here, I'd like some seafood and some spicy chicken wings.",
+      "expected": {
+        "intent": "search",
+        "query": "New Orleans Louisiana seafood spicy chicken wings",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": ""
+      },
+      "text": "{\"intent\": \"search\", \"query\": \"New Orleans Louisiana seafood chicken wings Louisiana New Orleans Louisiana New逊\", \"maxPrice\": 120, \"currency\": \"USD\", \"merchant\": \"New Orleans Louisiana seafood chicken wings Louisiana Louisiana New逊逊逊逊逊逊逊逊逊逊逊逊逊\", \"amount\": \"New Orleans Louisiana seafood chicken鸡翅逊\", \"reply\": \"Searching for New Orleans Louisiana seafood chicken鸡翅逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊逊",
+      "parsed": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Sorry, I didn't get that. Try 'find me headphones under 300 dirhams'."
+      },
+      "parseFailed": true,
+      "got": {
+        "intent": "other",
+        "query": "",
+        "maxPrice": null,
+        "currency": null,
+        "merchant": "",
+        "amount": "",
+        "reply": "Sorry, I didn't get that. Try 'find me headphones under 300 dirhams'."
+      },
+      "intentOk": false,
+      "fieldsOk": false,
+      "invented": false,
+      "inventedRaw": false,
+      "seconds": 9.872814667000029
+    }
+  ],
+  "modelLoadSeconds": 2.856988625,
+  "total": 68,
+  "intentCorrect": 30,
+  "fullCorrect": 12,
+  "parseFailed": 2,
+  "noPriceSearches": 29,
+  "invented": 2,
+  "inventedRaw": 27,
+  "byIntent": {
+    "search": "10/34",
+    "paid": "0/23",
+    "other": "2/11"
+  },
+  "peakWorkerRssMb": 2613,
+  "finishedAt": "2026-11-23T02:00:02.324Z"
+}

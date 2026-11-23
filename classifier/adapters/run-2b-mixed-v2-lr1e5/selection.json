@@ -1,0 +1,105 @@
+{
+  "rule": "at least 22/30 decisions right (11 eligible), then fewest false buys, then most decision + chat validation correct, then earliest step",
+  "selected": "run-2b-mixed-v2-lr1e5-step1340",
+  "scores": [
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step0134",
+      "step": 134,
+      "decisions": 29,
+      "falseBuys": 0,
+      "chat": 56,
+      "invented": 0,
+      "total": 85
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step0268",
+      "step": 268,
+      "decisions": 23,
+      "falseBuys": 7,
+      "chat": 51,
+      "invented": 0,
+      "total": 74
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step0402",
+      "step": 402,
+      "decisions": 26,
+      "falseBuys": 4,
+      "chat": 57,
+      "invented": 1,
+      "total": 83
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step0536",
+      "step": 536,
+      "decisions": 29,
+      "falseBuys": 1,
+      "chat": 51,
+      "invented": 0,
+      "total": 80
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step0670",
+      "step": 670,
+      "decisions": 22,
+      "falseBuys": 8,
+      "chat": 61,
+      "invented": 0,
+      "total": 83
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step0804",
+      "step": 804,
+      "decisions": 23,
+      "falseBuys": 7,
+      "chat": 58,
+      "invented": 0,
+      "total": 81
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step0938",
+      "step": 938,
+      "decisions": 27,
+      "falseBuys": 1,
+      "chat": 60,
+      "invented": 0,
+      "total": 87
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step1072",
+      "step": 1072,
+      "decisions": 29,
+      "falseBuys": 0,
+      "chat": 60,
+      "invented": 0,
+      "total": 89
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step1206",
+      "step": 1206,
+      "decisions": 29,
+      "falseBuys": 1,
+      "chat": 59,
+      "invented": 0,
+      "total": 88
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-step1340",
+      "step": 1340,
+      "decisions": 29,
+      "falseBuys": 0,
+      "chat": 61,
+      "invented": 0,
+      "total": 90
+    },
+    {
+      "label": "run-2b-mixed-v2-lr1e5-final",
+      "step": "final",
+      "decisions": 29,
+      "falseBuys": 0,
+      "chat": 61,
+      "invented": 0,
+      "total": 90
+    }
+  ]
+}
