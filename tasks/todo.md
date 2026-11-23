@@ -1064,3 +1064,18 @@ Smoke test from Node with a throwaway wallet (`scripts/sponsored-buy.ts`): UserO
 ## Phone, Phase 3b on the device (2026-11-18)
 
 With the Mac's Turtle server stopped, the phone decided APPLE.COM/BILL as Apple (0.84 s), signed, and bought through a sponsored UserOperation: Sepolia tx `0xe5d52cc440fd969df45648d9ba3f3b28e9f395456bc26c80f23f2b265d9e6d12`, sent by Candide's bundler (`0x3cfd…6a89`) to the v0.8 EntryPoint, `Bought` buyer = the phone, paid 0.50. The phone's address now carries an EIP-7702 delegation (code `0xef0100e6ca…`, Simple7702Account), still holds 0 ETH, and 8 tUSDT0. No Mac, no relayer, no Tailscale in the payment path. Still to test: a real Apple Pay tap with the phone locked, now that Note Payment allows it.
+
+## Mainnet demo on the Circle Agent Wallet (2026-11-24)
+
+Brief: `~/agent-wallet-mobile/tasks/brief-nest-mainnet-demo.md`. Nico's choices: npm first, Pyth price at buy time, Ondo's 24/7 price when the US market is shut, lower minimum plus max per buy.
+
+- [ ] 1. Move Nest onto `agent-wallet-mobile`: waits for `npm publish` (404 on npm today; `dist/` is not in git).
+- [ ] 2. Pyth-priced seller, Arc testnet first, then Base mainnet.
+  - Contract: IndexSeller's order, nonce, signature and ERC-1155 shares unchanged; a listing holds a market feed (`Equity.US.X/USD`, 09:30–16:00 New York) and an optional 24/7 feed (`Crypto.XON/USD`, Ondo). `buy(order, signature, priceUpdate)` pushes the update, paying Pyth's fee from the seller's own ETH so the agent wallet sends no value, takes the market price if fresh, else the 24/7 one, else reverts; shares = value × 1e12 × 10^-expo / price. Emits which price it used.
+  - Tests on the local chain with Pyth's MockPyth: market open, market shut with and without a 24/7 feed, a stale price, a few-cent buy.
+  - Phone: fetch the signed prices just before signing, pass them in `buyCall`, show "bought at <price> (<which feed>)".
+  - Pyth's price API needs a key (401 without one): keep it on morty and proxy, never in the app or the repo.
+  - Deploy on Arc testnet (Pyth is there, gas is test USDC), prove a buy from the phone, then Base mainnet: deployer needs a few cents of ETH, Nico's OK and amounts first.
+- [x] 3. Phone minimum lowered to 0.01 (`SMALLEST_BUY`); the user sets "Max per stock buy". Server pipeline keeps 0.10.
+- [ ] 4. Setup slide 2.A, Circle's limits (needs step 1).
+- [ ] 5. Refusal shot: cap below a buy on Base, see `limit_exceeded`, reset (needs 2 on Base).
