@@ -24,7 +24,7 @@ Five demos on the Circle Agent Wallet (asked 23 Nov, 03:30): Circle on Base afte
 - [x] Base agent wallet 0xece745ef…48d4: deployed with a zero approve (gas sponsored by Circle on mainnet), funded 1.00 USDC by Nico
 - [x] CLI paid agentres from it: 0xb7322949…1823 on Base, 10 West Village restaurants
 - [x] Base login in the app (second Circle login in the Settings box); dine() pays from it with the switch on; 767 tests; installed
-- [x] Developer option: sign 0.10 USDC on Base from this phone's wallet (built, unused: Nico sent from another wallet)
+- [x] Developer option to sign 0.10 USDC on Base from the phone: built, unused (Nico sent from another wallet), removed
 - [ ] Nico on the phone: log in on Base in Settings, then the West Village voice search; tx on Basescan
 - [ ] Nico on the phone: replay Setup with Circle, add funds, a card tap that buys (Carrefour), a receipt buy (Careem), Galadari
 

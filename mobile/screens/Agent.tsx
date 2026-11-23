@@ -1,7 +1,7 @@
 // The settings sheet, from the wheel, one box each: the model, saving and its limits, the investment strategy, who reads receipts,
 // where things run, and memory. The wallet's balance is on the portfolio page; its address and test funds are here too.
 import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, LimitRow, Slider } from '../ui/kit';
 import { color, radius, space, type } from '../ui/theme';
 import { DEFAULT_MAX_DAY, PICKS, READERS, agentBudget, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
@@ -131,10 +131,9 @@ function AgentBudgetRow({ strategies, setLimit, left }: { strategies: Strategies
   </>;
 }
 
-export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds, circleWallet, signBaseTransfer }: {
+export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds, circleWallet }: {
   models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null; addTestFunds(): Promise<TestFunds>;
   circleWallet?: ReactNode; // the Circle Agent Wallet box (testnet), shown under this phone's own wallet
-  signBaseTransfer?(to: string): Promise<string>; // developer option: 0.10 USDC on Base from this phone's wallet, signed for someone to submit
   strategies: Strategies; setShare(share: number): void; setLimit(key: 'maxBuy' | 'maxOrder' | 'maxDay', micro: string | null): void; setPick(pick: PickId): void; setReceipts(id: ReaderId): void;
   onReplaySetup(): void; onClearChat(): void; onStartOver(): Promise<void>; memory: MemoryLog | null;
 }) {
@@ -208,7 +207,6 @@ export function Agent({ models, modelChoice, choose, choiceDisabled, status, str
         <Button kind="secondary" title="Replay setup" onPress={onReplaySetup} />
         <ClearChat onClear={onClearChat} />
         <StartOver onStartOver={onStartOver} />
-        {signBaseTransfer && <SendBase sign={signBaseTransfer} />}
       </DeveloperOptions>
     </View>
   );
@@ -233,7 +231,6 @@ const s = StyleSheet.create({
   off: { opacity: 0.4 },
   funds: { gap: 6 },
   link: { fontSize: type.small, color: color.primary, fontWeight: '600' },
-  input: { borderWidth: 1, borderColor: color.hairline, borderRadius: radius.button, paddingVertical: 10, paddingHorizontal: 12, fontSize: type.body, color: color.text },
 });
 
 // Two taps, so the history is not wiped by accident; App remounts the chat, so it empties at once.
@@ -258,25 +255,6 @@ function StartOver({ onStartOver }: { onStartOver(): Promise<void> }) {
   return <>
     <Button kind="secondary" title={state === 'sure' ? "Tap again to delete this wallet's key, activity and chat" : state === 'deleting' ? 'Deleting…' : 'Start over with a new wallet'}
       disabled={state === 'deleting'} onPress={() => { if (state === 'sure') run(); else setState('sure'); }} />
-    {error && <Text style={s.small}>{error}</Text>}
-  </>;
-}
-
-// Two taps, since it signs real USDC: the second names the amount and the recipient. The signed transfer goes out through the share sheet.
-function SendBase({ sign }: { sign(to: string): Promise<string> }) {
-  const [to, setTo] = useState('');
-  const [state, setState] = useState<'idle' | 'sure' | 'signing'>('idle');
-  const [error, setError] = useState<string | null>(null);
-  const valid = /^0x[0-9a-fA-F]{40}$/.test(to.trim());
-  const run = () => {
-    setState('signing'); setError(null);
-    sign(to).then(text => Share.share({ message: text })).then(() => setState('idle'), failed => { setState('idle'); setError(failed instanceof Error ? failed.message : String(failed)); });
-  };
-  return <>
-    <TextInput style={s.input} value={to} onChangeText={next => { setTo(next); setState('idle'); }} placeholder="Base address to receive 0.10 USDC" autoCapitalize="none"
-      autoCorrect={false} accessibilityLabel="Base address to receive 0.10 USDC" />
-    <Button kind="secondary" disabled={!valid || state === 'signing'} onPress={() => { if (state === 'sure') run(); else setState('sure'); }}
-      title={state === 'sure' ? `Tap again to sign 0.10 USDC on Base to ${short(to.trim())}` : state === 'signing' ? 'Signing…' : 'Sign 0.10 USDC on Base from this wallet'} />
     {error && <Text style={s.small}>{error}</Text>}
   </>;
 }
