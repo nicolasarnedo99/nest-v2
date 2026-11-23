@@ -7,6 +7,8 @@ import { orderIdFor, receiveAuthorization, type Order } from '../../server/autho
 import { startChain } from './chain.js';
 // @ts-expect-error plain JavaScript module shared with the deploy script
 import { artifacts, deployPythIndexSeller, listPythCompanies } from '../../contracts/scripts/deploy-lib.mjs';
+import { buildOrder, buyCall } from '../../mobile/lib/order.js';
+import { listingFeeds, pricedAt as readPrice } from '../../mobile/lib/pyth.js';
 
 const abi = artifacts.pythIndexSeller.abi;
 const MAX_AGE = 60n; // seconds
@@ -16,7 +18,8 @@ const FEE = 1000n; // wei per price update, which the seller pays
 const market = (id: number) => keccak256(stringToHex(`Equity.US.C${id}/USD`));
 const allDay = (id: number) => keccak256(stringToHex(`Crypto.C${id}ON/USD`));
 const NO_ALL_DAY = 10;
-const companies = Array.from({ length: 11 }, (_, id) => ({ stockName: `Stand-in Company ${id} share (Nest demo)`,
+const PHONE = 11; // bought with the phone's own code
+const companies = Array.from({ length: 12 }, (_, id) => ({ stockName: `Stand-in Company ${id} share (Nest demo)`,
   symbol: `sC${id}`, marketFeed: market(id), alwaysOnFeed: id === NO_ALL_DAY ? undefined : allDay(id) }));
 
 let local: Awaited<ReturnType<typeof startChain>>;
@@ -155,6 +158,30 @@ describe('the Pyth index seller', () => {
     const other = await order(9, 'pyth-wrong-signer', parseUnits('0.5', 6));
     const forged = await privateKeyToAccount(generatePrivateKey()).signTypedData(typed(other));
     await expect(buy(other, forged, updates)).rejects.toThrow('invalid signature');
+  }, 30_000);
+
+  it("buys through the phone's own code: its feeds from the seller, its 3-argument call, and the price read back from the receipt", async () => {
+    const chain = { chainId: local.deployment.chainId, token: local.deployment.token, seller, tokenName: local.deployment.tokenName, sellerKind: 'pyth' };
+    const client = local.publicClient as never; // the root's viem client, typed against the app's own copy of viem
+    expect(await listingFeeds(client, seller, PHONE, 'Company 11')).toEqual([market(PHONE), allDay(PHONE)]);
+    expect(await listingFeeds(client, seller, NO_ALL_DAY, 'Company 10')).toEqual([market(NO_ALL_DAY)]);
+    await expect(listingFeeds(client, seller, 599, 'Company 599')).rejects.toThrow('Nothing bought: Company 599 is not listed on the Base seller');
+    const t = await now();
+    const { order } = buildOrder({ chain, buyer: local.buyer, company: PHONE, eventId: 'pyth-phone', value: 10_000n, nowSeconds: Number(t) });
+    const call = buyCall(chain, order, await sign(order), [await update(market(PHONE), 23_012_345n, -5, t)]);
+    const receipt = await local.publicClient.waitForTransactionReceipt({ hash: await local.relayer.sendTransaction({ to: call.to as Address, data: call.data }) });
+    expect(receipt.status).toBe('success');
+    expect(readPrice(receipt.logs, seller, order.orderId)).toEqual({ feed: market(PHONE), price: '230.12345', publishTime: Number(t) });
+    expect(readPrice(receipt.logs, seller, orderIdFor('another order'))).toBeNull();
+  }, 30_000);
+
+  it('skips a company with no market feed when listing, so every id after it keeps its place', async () => {
+    // contracts/pyth-companies.json writes a ticker Pyth has no Equity.US feed for without a marketFeed: the app's id stays its index.
+    const more = [...companies, { stockName: 'No Pyth feed', symbol: 'sNONE' }, { stockName: 'After it', symbol: 'sAFTER', marketFeed: market(13) }];
+    const batches = await listPythCompanies({ publicClient: local.publicClient, walletClient: local.deployer }, seller, more, 5) as { ids: number[] }[];
+    expect(batches.map(b => b.ids)).toEqual([[13, 13]]);
+    const marketFeed = async (id: number) => (await local.publicClient.readContract({ address: seller, abi, functionName: 'listings', args: [id] }) as Hex[])[0];
+    expect([await marketFeed(12), await marketFeed(13)]).toEqual([zeroHash, market(13)]);
   }, 30_000);
 
   it('only lets the owner list, with IndexSeller\'s checks', async () => {

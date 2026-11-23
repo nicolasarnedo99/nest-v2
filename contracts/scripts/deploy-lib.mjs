@@ -88,10 +88,12 @@ export const deployPythIndexSeller = (clients, token, pyth, maxAge) =>
 
 // listCompanies for the Pyth index seller: a company carries its Pyth feed ids instead of a price, and
 // `alwaysOnFeed` may be left out. Ids already listed are skipped, so a run that stopped halfway can be repeated.
+// A company without a `marketFeed` (Pyth has no price for it) is skipped too and stays unlisted; the ids after it keep their place.
 export async function listPythCompanies({ publicClient, walletClient }, seller, list, batchSize) {
   const abi = artifacts.pythIndexSeller.abi;
   const pending = [];
   for (const [id, company] of list.entries()) {
+    if (!company.marketFeed) continue;
     const [marketFeed] = await retry(() => publicClient.readContract({ address: seller, abi, functionName: 'listings', args: [id] }));
     if (marketFeed === zeroHash) pending.push({ id, ...company });
   }
