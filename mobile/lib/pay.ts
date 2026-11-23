@@ -1,7 +1,8 @@
 // The phone builds the order itself and checks it again before signing as a
 // self-check: exactly the purchase asked for, on the right token, paying the
 // right seller, from this wallet, expiring soon.
-// sellerKind 'index' is IndexSeller (uint16 company ids); absent or 'stock' is StockSeller (uint8).
+// sellerKind 'index' is IndexSeller (uint16 company ids); 'pyth' is PythIndexSeller on Base (IndexSeller's order, priced by Pyth at the buy);
+// absent or 'stock' is StockSeller (uint8).
 // tokenVersion is the token's EIP-712 version: absent means '1' (USD₮0); Circle's USDC is '2'.
 export type Chain = { chainId: number; token: string; seller: string; tokenName: string; tokenVersion?: string; sellerKind?: string };
 export type Typed = { primaryType: string; domain: { name: string; version: string; chainId: number; verifyingContract: string };

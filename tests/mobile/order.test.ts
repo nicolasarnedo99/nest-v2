@@ -4,6 +4,8 @@ import { orderIdFor, orderNonce, receiveAuthorization } from '../../server/autho
 import { buildOrder, buyCall, onSeller, shortfall } from '../../mobile/lib/order.js';
 import config from '../../mobile/turtle.config.json';
 import { checkOrder } from '../../mobile/lib/pay.js';
+// @ts-expect-error plain JavaScript module shared with the deploy script; it reads the compiled contracts (npm run compile:contracts)
+import { artifacts } from '../../contracts/scripts/deploy-lib.mjs';
 
 const BUY = 'function buy(Order order, bytes signature) returns (uint256 shares)';
 const ABIS = {
@@ -59,6 +61,9 @@ describe('shortfall: say plainly when the wallet cannot pay a buy', () => {
   it('lets the buy through when it fits exactly, since no gas comes out of the wallet', () => {
     expect(shortfall(9_660_000n, 9_660_000n)).toBeNull();
   });
+  it('says where to add USDC: Arc test funds by default, real USDC for a buy on Base', () => {
+    expect(shortfall(0n, 10_000n, 'Send USDC to the Base wallet')).toBe('Not enough USDC: this buy needs 0.01, the wallet has 0.00. Send USDC to the Base wallet. Nothing was bought');
+  });
 });
 
 describe('buyCall: the one call the phone sends', () => {
@@ -77,6 +82,26 @@ describe('buyCall: the one call the phone sends', () => {
     expect(decodeFunctionData({ abi: buyAbi(16), data: call.data }).args[0]).toEqual(order);
     // The selector is what differs: the stock seller has no buy for a uint16 order.
     expect(() => decodeFunctionData({ abi: buyAbi(8), data: call.data })).toThrow();
+  });
+});
+
+describe('buyCall on the Base seller (PythIndexSeller): buy(order, signature, priceUpdate)', () => {
+  const pyth = { ...chain, chainId: 8453, sellerKind: 'pyth' };
+  const signature: Hex = `0x${'11'.repeat(65)}`;
+  const updates: Hex[] = ['0x504e4155aa01', '0x504e4155bb02'];
+  it("encodes the contract's own 3-argument buy, with the uint16 order and the update", () => {
+    const { order } = buildOrder({ chain: pyth, buyer, company: 300, eventId: 'phone-1-2', value: 10_000n, nowSeconds: now });
+    const call = buyCall(pyth, order, signature, updates);
+    expect([call.to, call.value]).toEqual([pyth.seller, '0']);
+    const decoded = decodeFunctionData({ abi: artifacts.pythIndexSeller.abi, data: call.data as Hex }) as unknown as { functionName: string; args: unknown[] };
+    expect(decoded.functionName).toBe('buy');
+    expect(decoded.args).toEqual([order, signature, updates]);
+  });
+  it('refuses a Pyth buy without an update, and an update for any other seller', () => {
+    const { order } = built();
+    expect(() => buyCall(pyth, order, signature)).toThrow('price update');
+    expect(() => buyCall({ ...chain, sellerKind: 'index' }, order, signature, updates)).toThrow('price update');
+    expect(() => buyCall(chain, order, signature, updates)).toThrow('price update');
   });
 });
 

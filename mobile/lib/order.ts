@@ -10,6 +10,9 @@ const BUY = 'function buy(Order order, bytes signature) returns (uint256 shares)
 // The company's width changes buy's selector (not the nonce), so the call must match the configured seller.
 const stockSellerAbi = parseAbi(['struct Order { uint8 company; bytes32 orderId; address buyer; uint256 value; uint256 validAfter; uint256 validBefore; }', BUY]);
 const indexSellerAbi = parseAbi(['struct Order { uint16 company; bytes32 orderId; address buyer; uint256 value; uint256 validAfter; uint256 validBefore; }', BUY]);
+// The Base seller (PythIndexSeller): IndexSeller's order, plus the Pyth price update the buy is priced from.
+const pythSellerAbi = parseAbi(['struct Order { uint16 company; bytes32 orderId; address buyer; uint256 value; uint256 validAfter; uint256 validBefore; }',
+  'function buy(Order order, bytes signature, bytes[] priceUpdate) returns (uint256 shares)']);
 
 // A company's name and id on the configured seller, matched by ticker: the stock seller says "Apple" where the brand table
 // and the lookup say "Apple Inc.". A company the seller does not list is a clear "nothing bought", never another company.
@@ -32,12 +35,19 @@ export function buildOrder(input: { chain: Chain; buyer: string; company: number
 }
 
 // The one call the agent wallet makes, through Circle: the seller pulls the signed payment and mints the shares.
-export const buyCall = (chain: Chain, order: Order, signature: Hex) => ({ to: chain.seller, value: '0',
-  data: encodeFunctionData({ abi: chain.sellerKind === 'index' ? indexSellerAbi : stockSellerAbi, functionName: 'buy', args: [order, signature] }) });
+// `priceUpdate` is the Pyth update a 'pyth' seller prices the buy from, and only it takes one.
+export function buyCall(chain: Chain, order: Order, signature: Hex, priceUpdate?: Hex[]) {
+  const pyth = chain.sellerKind === 'pyth';
+  if (pyth !== (priceUpdate !== undefined)) throw new Error(pyth ? 'A buy on the Pyth seller needs a price update' : 'Only the Pyth seller takes a price update');
+  const data = pyth ? encodeFunctionData({ abi: pythSellerAbi, functionName: 'buy', args: [order, signature, priceUpdate!] })
+    : encodeFunctionData({ abi: chain.sellerKind === 'index' ? indexSellerAbi : stockSellerAbi, functionName: 'buy', args: [order, signature] });
+  return { to: chain.seller, value: '0', data };
+}
 
 // Why the wallet cannot pay a buy, or null; USDC with 6 decimals. Circle sponsors the gas, so only the buy must fit.
 // Checked before signing, so an empty wallet says so instead of the token's raw revert.
-export function shortfall(balance: bigint, amount: bigint): string | null {
+// `refill` says where to get more: Arc test funds by default.
+export function shortfall(balance: bigint, amount: bigint, refill = 'Add test funds in Portfolio'): string | null {
   if (balance >= amount) return null;
-  return `Not enough USDC: this buy needs ${money(amount)}, the wallet has ${money(balance)}. Add test funds in Portfolio. Nothing was bought`;
+  return `Not enough USDC: this buy needs ${money(amount)}, the wallet has ${money(balance)}. ${refill}. Nothing was bought`;
 }
