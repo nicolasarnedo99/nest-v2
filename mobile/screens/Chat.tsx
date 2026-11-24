@@ -12,7 +12,7 @@ import { color, radius, space, type } from '../ui/theme';
 import { money } from '../lib/holdings';
 import { quoteShop, searchShop, type ShopProduct, type ShopQuote } from '../lib/shop';
 import { maxAedFor, type Intent } from '../lib/chat';
-import { bitrefillKind, type BitrefillItem, type BitrefillSession } from '../lib/bitrefill';
+import { bitrefillKind, isBitrefillSearch, type BitrefillItem, type BitrefillSession } from '../lib/bitrefill';
 import { bitrefillSearches, packageLabel, quoteMirror, type MirrorQuote } from '../lib/mirror';
 import type { ChatMessage as Message } from '../lib/chat-history';
 import { searchMarketplace, type Provider } from '../lib/marketplace';
@@ -134,7 +134,7 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
       if (intent.intent === 'paid') setNoting({ merchant: intent.merchant, amount: intent.amount });
       else add({ from: 'nest', text: intent.reply });
       if (intent.intent === 'search' && intent.query.trim()) {
-        // Both sources at once; each failure is its own line, and the shop's answer always shows first.
+        // The sources at once; each failure is its own line, and the shop's answer always shows first. Bitrefill only for what it sells.
         const fromShop = (async (): Promise<Omit<Message, 'id'>> => {
           try {
             const agent = await shop();
@@ -142,7 +142,7 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
             return products.length ? { from: 'nest', text: '', products } : { from: 'nest', text: 'Nothing in the demo shop matches that.' };
           } catch (error) { return { from: 'nest', text: `Shop unavailable: ${text(error)}. Nothing was paid.`, error: true }; }
         })();
-        const fromBitrefill = (async (): Promise<Omit<Message, 'id'>> => {
+        const fromBitrefill = !isBitrefillSearch(message, intent.query) ? null : (async (): Promise<Omit<Message, 'id'>> => {
           if (!bitrefill) return { from: 'nest', text: NOT_REGISTERED };
           try {
             const session = bitrefill();
@@ -154,7 +154,7 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
         const fromMarketplace = searchMarketplace(intent.query).then((providers): Omit<Message, 'id'> => providers.length
           ? { from: 'nest', text: '', marketplace: providers } : { from: 'nest', text: `Nothing for '${intent.query}' in Circle's Agent Marketplace yet` },
           (error): Omit<Message, 'id'> => { console.warn('Circle discovery failed:', error); return { from: 'nest', text: "Circle's Agent Marketplace is unreachable right now", error: true }; });
-        for (const message of await Promise.all([fromShop, fromBitrefill, fromMarketplace])) add(message);
+        for (const message of await Promise.all([fromShop, fromBitrefill, fromMarketplace].filter(found => found !== null))) add(message);
         // A restaurant search: the one marketplace service Nest can pay, offered behind its own Pay tap.
         // The user's own words count too: the model may keep only the place ("West Village") as the query.
         if (dine && (isRestaurantSearch(intent.query) || isRestaurantSearch(message))) add({ from: 'nest', text: '', dining: { search: message } }); // the user's words keep "in the West Village"

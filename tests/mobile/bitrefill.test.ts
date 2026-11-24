@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BitrefillSession, bitrefillKind } from '../../mobile/lib/bitrefill.js';
+import { BitrefillSession, bitrefillKind, isBitrefillSearch } from '../../mobile/lib/bitrefill.js';
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/bitrefill/${name}.json`, import.meta.url), 'utf8')).body;
 const message = readFileSync(new URL('../fixtures/bitrefill/connect-message-arbitrum.txt', import.meta.url), 'utf8').trimEnd();
@@ -199,5 +199,21 @@ describe('bitrefillKind', () => {
     expect(bitrefillKind('top up my du number')).toEqual(['topup']);
     expect(bitrefillKind('noon gift card')).toEqual(['giftcard']);
     expect(bitrefillKind('Netflix')).toEqual(['giftcard']);
+  });
+});
+
+// Bitrefill sells gift cards, eSIMs and phone top-ups, so the chat asks it only for those: a restaurant or a pair of AirPods never shows its cards.
+describe('isBitrefillSearch: only a request for what Bitrefill sells reaches it', () => {
+  it('takes a gift card, voucher, eSIM, data plan, roaming, top-up, airtime, recharge or prepaid card', () => {
+    for (const ask of ['a 50 AED Steam gift card', 'Netflix giftcard', 'an Amazon voucher', 'eSIM for Japan', 'a SIM for Spain', '10 GB data plan for Italy',
+      'roaming in Turkey', 'top up my Du number', 'topup 20 AED', 'airtime for Etisalat', 'recharge my phone', 'a prepaid Visa card']) expect(isBitrefillSearch(ask), ask).toBe(true);
+  });
+  it('leaves out restaurants, products and words that only look close', () => {
+    for (const ask of ['find me sushi for dinner in New York', 'somewhere to eat in SoHo', 'AirPods under 700 dirhams', 'Netflix', 'a data science book',
+      'a credit card holder', 'simple running shoes']) expect(isBitrefillSearch(ask), ask).toBe(false);
+  });
+  it('reads the user\'s words and the model\'s query, since the model may drop "gift card" from the query', () => {
+    expect(isBitrefillSearch('get me a Steam gift card', 'Steam')).toBe(true);
+    expect(isBitrefillSearch('somewhere to eat in SoHo', 'restaurant SoHo')).toBe(false);
   });
 });

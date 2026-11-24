@@ -131,6 +131,11 @@ export class BitrefillSession {
   }
 }
 
+// What Bitrefill sells, named in the request (the user's words or the model's query): the chat asks Bitrefill only then, so a
+// restaurant or a product search never shows its cards. A bare brand ("Netflix") is not enough: it may not mean a gift card.
+const SELLS = /\b(gift[- ]?cards?|giftcards?|vouchers?|e?sims?|data (?:plans?|bundles?|packs?)|roaming|top[- ]?ups?|airtime|recharge|prepaid)\b/i;
+export const isBitrefillSearch = (...texts: string[]) => texts.some(text => SELLS.test(text));
+
 export function bitrefillKind(query: string): Array<BitrefillItem['kind']> {
   if (/\b(esims?|data|roaming|sim)\b/i.test(query)) return ['esim'];
   if (/\b(top[- ]?ups?|airtime|credit)\b/i.test(query)) return ['topup'];
