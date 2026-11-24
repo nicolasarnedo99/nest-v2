@@ -1,6 +1,6 @@
 // The phone builds its own order now, with the same order id, nonce and typed
 // data the Mac built, so one card tap can still buy only once.
-import { encodeFunctionData, parseAbi, type Address, type Hex } from 'viem';
+import { encodeFunctionData, parseAbi, parseAbiItem, type Address, type Hex, type PublicClient } from 'viem';
 import { orderIdFor, receiveAuthorization, type Order } from '../../server/authorization';
 import type { Chain, Typed } from './pay';
 import { money } from './holdings';
@@ -50,4 +50,27 @@ export function buyCall(chain: Chain, order: Order, signature: Hex, priceUpdate?
 export function shortfall(balance: bigint, amount: bigint, refill = 'Add test funds in Portfolio'): string | null {
   if (balance >= amount) return null;
   return `Not enough USDC: this buy needs ${money(amount)}, the wallet has ${money(balance)}. ${refill}. Nothing was bought`;
+}
+
+// Whether this order already bought, asked of the chain: its USDC authorization can be used once, and only by the seller's buy.
+// A buy whose outcome Circle never reported (agent-wallet-mobile's outcome_unknown) may have landed, so Try again asks this before
+// signing anything, and an order that landed is recorded as bought instead of sent twice. `transaction` is the seller's Bought log for
+// the order when it is within reach (the last 9,000 blocks), else null.
+const authorizationState = parseAbi(['function authorizationState(address authorizer, bytes32 nonce) view returns (bool)']);
+const BOUGHT = parseAbiItem('event Bought(address indexed buyer, uint16 indexed company, bytes32 indexed orderId, uint256 paid, uint256 shares)');
+export async function boughtAlready(client: Pick<PublicClient, 'readContract' | 'getBlockNumber' | 'getLogs'>,
+  ask: { token: string; seller: string; buyer: string; orderId: Hex; nonce: Hex }): Promise<{ transaction: Hex | null } | null> {
+  const used = await client.readContract({ address: ask.token as Address, abi: authorizationState, functionName: 'authorizationState', args: [ask.buyer as Address, ask.nonce] });
+  if (!used) return null;
+  const head = await client.getBlockNumber();
+  const logs = await client.getLogs({ address: ask.seller as Address, event: BOUGHT, args: { orderId: ask.orderId }, fromBlock: head > 9_000n ? head - 9_000n : 0n, toBlock: head })
+    .catch(() => []);
+  return { transaction: logs.at(-1)?.transactionHash ?? null };
+}
+
+// What a failed buy says. An unknown outcome is not a failure: Circle took the buy and may still send it.
+export function buyErrorText(error: unknown): string {
+  if (error instanceof Error && (error as { code?: string }).code === 'outcome_unknown')
+    return "Sent to Circle, but Circle hasn't said how it ended: it may still land. Try again checks the chain first, so it can't buy twice";
+  return error instanceof Error ? error.message : String(error);
 }

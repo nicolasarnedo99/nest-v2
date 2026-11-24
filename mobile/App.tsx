@@ -20,7 +20,7 @@ import brandsEmbAsset from './assets/brands.emb';
 import config from './turtle.config.json';
 import { File, Paths } from 'expo-file-system';
 import { baseChainOf, checkOrder } from './lib/pay';
-import { buildOrder, buyCall, onSeller, shortfall } from './lib/order';
+import { buildOrder, buyCall, onSeller, shortfall, boughtAlready, buyErrorText } from './lib/order';
 import { brandIndex, explain, placeMerchant, type BrandIndex, type BrandTable } from './lib/merchant';
 import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget';
 import { parseLog, receivedEntry, record, unsettledBuy, type AlwaysFind, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
@@ -352,6 +352,10 @@ export default function App() {
       const index = idOf(buying);
       const { order, typed } = buildOrder({ chain, buyer, company: index, eventId, value: amount, nowSeconds });
       checkOrder(typed, { buyer, value: amount, chain, nowSeconds });
+      // An order that already landed (a buy whose outcome Circle never reported, then Try again) is recorded, never sent twice.
+      const ask = { token: chain.token, seller: chain.seller, buyer, orderId: order.orderId, nonce: typed.message.nonce as `0x${string}` };
+      const landed = base ? await boughtAlready(baseClient, ask) : await retryBusy(() => boughtAlready(arcClient, ask));
+      if (landed) { setPay(id, { state: 'bought', value, ...(landed.transaction ? { transaction: landed.transaction } : {}), confirmed: true, wallet: 'circle', ...where() }); return; }
       // Read before anything is counted or signed, so an unreachable chain fails the buy cleanly.
       const read = { address: chain.token as `0x${string}`, abi: erc20Abi, functionName: 'balanceOf', args: [buyer as `0x${string}`] } as const;
       const balance = base ? await baseClient.readContract(read) : await retryBusy(() => arcClient.readContract(read));
@@ -375,7 +379,7 @@ export default function App() {
       setPay(id, { state: 'bought', value, transaction, confirmed: true, wallet: 'circle', ...where(), ...(pyth ? { pricedAt: pyth } : {}), ...(chainlink ? { chainlink } : {}) });
     } catch (error) {
       spent?.release();
-      setPay(id, { state: 'signing', ...lastPay.current.get(id), error: error instanceof Error ? error.message : String(error) });
+      setPay(id, { state: 'signing', ...lastPay.current.get(id), error: buyErrorText(error) });
     }
   };
 

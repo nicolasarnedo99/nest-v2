@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeFunctionData, encodeAbiParameters, keccak256, parseAbi, type Address, type Hex } from 'viem';
 import { orderIdFor, orderNonce, receiveAuthorization } from '../../server/authorization.js';
-import { buildOrder, buyCall, onSeller, shortfall } from '../../mobile/lib/order.js';
+import { boughtAlready, buildOrder, buyCall, buyErrorText, onSeller, shortfall } from '../../mobile/lib/order.js';
 import config from '../../mobile/turtle.config.json';
 import { checkOrder } from '../../mobile/lib/pay.js';
 // @ts-expect-error plain JavaScript module shared with the deploy script; it reads the compiled contracts (npm run compile:contracts)
@@ -161,5 +161,48 @@ describe('onSeller: a company to its id on the seller, by ticker', () => {
   it('lists every seller company under a ticker, one per id', () => {
     expect(config.tickers).toHaveLength(config.stocks.length);
     expect(new Set(config.tickers).size).toBe(config.tickers.length);
+  });
+});
+
+// agent-wallet-mobile 0.2.1 can end a buy with outcome_unknown: Circle took it and has not said how it ended. The order's nonce can only
+// be used once, so the chain says whether the first attempt landed: Try again asks it before signing anything, and never buys twice.
+describe('boughtAlready: whether this order already bought, asked of the chain', () => {
+  const seller = '0x00000000000000000000000000000000000b45e5', token = chain.token;
+  const fake = (used: boolean, logs: { transactionHash: Hex }[]) => {
+    const asked: string[] = [];
+    return { asked, client: {
+      readContract: (async (read: { functionName: string; args: unknown[] }) => { asked.push(`${read.functionName}(${read.args.join(',')})`); return used; }) as never,
+      getBlockNumber: (async () => 20_000n) as never,
+      getLogs: (async (q: { args: { orderId: Hex }; fromBlock: bigint }) => { asked.push(`Bought(${q.args.orderId}) from ${q.fromBlock}`); return logs; }) as never } };
+  };
+  const { order, typed } = built();
+  const ask = { token, seller, buyer, orderId: order.orderId, nonce: typed.message.nonce as Hex };
+  it('is null while the authorization is unused, and does not look for a buy', async () => {
+    const f = fake(false, []);
+    expect(await boughtAlready(f.client, ask)).toBeNull();
+    expect(f.asked).toEqual([`authorizationState(${buyer},${typed.message.nonce})`]);
+  });
+  it("gives the seller's Bought transaction for this order when the authorization was used", async () => {
+    const f = fake(true, [{ transactionHash: `0x${'ab'.repeat(32)}` }]);
+    expect(await boughtAlready(f.client, ask)).toEqual({ transaction: `0x${'ab'.repeat(32)}` });
+    expect(f.asked[1]).toBe(`Bought(${order.orderId}) from 11000`);
+  });
+  it('still says bought when the log is out of reach: only the seller can use the authorization', async () => {
+    expect(await boughtAlready(fake(true, []).client, ask)).toEqual({ transaction: null });
+  });
+});
+
+describe('buyErrorText: what a failed buy says', () => {
+  it('never calls an unknown outcome a failure, and says Try again checks first', () => {
+    // The package's AgentWalletError, as the app sees it: an Error with a code.
+    const text = buyErrorText(Object.assign(new Error('Circle did not say how it ended'), { code: 'outcome_unknown' }));
+    expect(text).toMatch(/may still land/);
+    expect(text).toMatch(/Try again checks the chain first/);
+    expect(text).not.toMatch(/fail/i);
+  });
+  it("keeps every other error's own words", () => {
+    expect(buyErrorText(Object.assign(new Error('spend limit exceeded'), { code: 'limit_exceeded' }))).toBe('spend limit exceeded');
+    expect(buyErrorText(new Error('Not enough USDC'))).toBe('Not enough USDC');
+    expect(buyErrorText('boom')).toBe('boom');
   });
 });
