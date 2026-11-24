@@ -1,5 +1,5 @@
-// First launch, and "Replay setup": Welcome, then seven steps you swipe through: download the chat model, receipts, log in to the Circle Agent Wallet,
-// how much it invests, what it buys, connect the card, and what the agent may spend. A step only opens once the one before is done.
+// First launch, and "Replay setup": Welcome, then eight steps you swipe through: download the chat model, receipts, log in to the Circle Agent Wallet,
+// Circle's rules on Base (skippable), how much it invests, what it buys, connect the card, and what the agent may spend. A step only opens once the one before is done.
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions, Pressable } from 'react-native';
 import { Button, Card, LimitRow, LockableScroll, Mark, Panel, Pill, ProgressBar, Slider } from '../ui/kit';
@@ -7,12 +7,13 @@ import { color, radius, type } from '../ui/theme';
 import { SMALLEST_BUY, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
 import type { TestFunds } from '../lib/faucet';
 import { AddFunds, AlwaysFind, BuyOnBase, ReaderPicker, StrategyPicker, type Switch } from './Agent';
-import { Activate, CircleLogin, type useCircleWallet } from './CircleWallet';
+import { Activate, CircleLogin, agents, type useCircleWallet } from './CircleWallet';
+import { CircleRules } from './CircleRules';
 import { short } from './Agent';
 
 const WELCOME = [['Your AI', 'A local AI model running on this phone'], ['Your wallet', 'A Circle Agent Wallet: Circle signs, this phone approves'],
   ['Your data', 'Private to you: the models and your activity stay on this phone']] as const;
-const STEPS = 7;
+const STEPS = 8;
 
 export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, circle, strategies, setShare, setLimit, setPick, setReceipts, buyOnBase, alwaysFind, openShortcuts, trySample, finish, addTestFunds }: {
   buyOnBase?: Switch; // undefined until a Base seller is configured
@@ -108,6 +109,19 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
       <Button title="Continue" disabled={!circle.wallet} onPress={() => go(4)} />
     </Page>,
 
+    <Page key="rules">
+      <Heading title="Your agent's limits, enforced by Circle">Circle checks these rules itself before it signs a payment or sends a call from the Base wallet, so they hold whatever the agent on this phone asks for.</Heading>
+      {circle.wallet?.base ? <>
+        <Activate network="base" address={circle.wallet.base.address} />
+        <CircleRules rules={agents.base.limits} />
+      </> : <>
+        <Text style={s.small}>Circle's rules exist on Base mainnet only; on Arc testnet only Nest's own limits apply. Log in to the Base wallet to read and set them, or continue without.</Text>
+        <CircleLogin network="base" done={circle.refresh} />
+      </>}
+      <View style={s.grow} />
+      <Button title="Continue" onPress={() => go(5)} />
+    </Page>,
+
     <Page key="share">
       <Heading title="How much should it invest?">When you pay, Nest buys a slice of the company you paid, or of the listed leader of its category when that company isn't listed.</Heading>
       <Text style={s.share}>{strategies.share === 0 ? 'Investing is off' : `${strategies.share}% of each purchase`}</Text>
@@ -116,7 +130,7 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
       <View style={s.cap}><Text style={s.capText}>Each buy is at least <Text style={s.bold}>{limitText(SMALLEST_BUY)}</Text>; a lookup fee is at most 0.01. The limit is optional.</Text></View>
       {buyOnBase && <BuyOnBase {...buyOnBase} />}
       <View style={s.grow} />
-      <Button title="Continue" onPress={() => go(5)} />
+      <Button title="Continue" onPress={() => go(6)} />
     </Page>,
 
     <Page key="pick">
@@ -124,7 +138,7 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
       <StrategyPicker pick={strategies.pick} setPick={setPick} />
       <AlwaysFind {...alwaysFind} />
       <View style={s.grow} />
-      <Button title="Continue" onPress={() => go(6)} />
+      <Button title="Continue" onPress={() => go(7)} />
     </Page>,
 
     <Page key="card">
@@ -134,7 +148,7 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
       <Numbered n={3}>Add <Text style={s.bold}>Note Payment</Text>. Map Merchant and Amount from Shortcut Input.</Numbered>
       <View style={s.grow} />
       <Button kind="secondary" title="Open Shortcuts" onPress={openShortcuts} />
-      <Button title="Continue" onPress={() => go(7)} />
+      <Button title="Continue" onPress={() => go(8)} />
     </Page>,
 
     <Page key="agent">
