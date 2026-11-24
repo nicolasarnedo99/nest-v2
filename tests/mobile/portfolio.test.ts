@@ -60,6 +60,14 @@ describe('portfolio', () => {
     expect(portfolio(list).slices).toEqual([{ company: 'Apple', invested: 100_000n, share: 100 }]);
   });
 
+  it('counts Circle Agent Wallet buys on Arc, which record no gas, and leaves out Base and Sepolia buys', () => {
+    // Since 24 Nov every buy is a Circle wallet buy with no gas recorded: the donut showed none of them.
+    const circle = (company: string, value: string, extra = {}) => decision({ company, pay: { state: 'bought', value, confirmed: true, transaction: '0x2', wallet: 'circle', ...extra } });
+    const list = [circle('Starbucks', '1.00'), circle('Apple', '0.50'), circle('NVIDIA', '0.03', { chain: 'base' }),
+      decision({ company: 'Tesla', pay: { state: 'bought', value: '0.50', confirmed: true, transaction: '0x3' } })];
+    expect(portfolio(list).slices).toEqual([{ company: 'Starbucks', invested: 1_000_000n, share: 67 }, { company: 'Apple', invested: 500_000n, share: 33 }]);
+  });
+
   it('rounds shares to whole percents that add up to 100, largest remainder first', () => {
     // 51.5 / 30.9 / 17.5: rounding each would give 52 + 31 + 18 = 101.
     const uneven = portfolio([decision({ company: 'Apple', pay: bought('0.50') }), decision({ company: 'Tesla', pay: bought('0.30') }), decision({ company: 'NVIDIA', pay: bought('0.17') })]);

@@ -12,7 +12,7 @@ export function boughtCompany(e: Entry): string | null {
 }
 
 // Where a buy ran, for Always find: Base, or Arc (gas paid in USDC, or the Circle Agent Wallet); null for Sepolia, before the move to Arc.
-const ranOn = (pay: Pay) => (pay.chain === 'base' ? 'base' : !pay.userOperation && (pay.gas !== undefined || pay.wallet === 'circle') ? 'arc' : null);
+export const ranOn = (pay: Pay) => (pay.chain === 'base' ? 'base' : !pay.userOperation && (pay.gas !== undefined || pay.wallet === 'circle') ? 'arc' : null);
 
 // Always find's pick: the company with the most invested in confirmed buys on `chain`, a tie going to the one bought last; null with none.
 export function biggestHolding(entries: Entry[], chain: 'base' | 'arc'): string | null {
