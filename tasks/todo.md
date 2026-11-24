@@ -1078,5 +1078,5 @@ Brief: `~/agent-wallet-mobile/tasks/brief-nest-mainnet-demo.md`. Nico's choices:
   - Pyth's price API needs a key (401 without one): keep it on morty and proxy, never in the app or the repo.
   - Deploy on Arc testnet (Pyth is there, gas is test USDC), prove a buy from the phone, then Base mainnet: deployer needs a few cents of ETH, Nico's OK and amounts first.
 - [x] 3. Phone minimum lowered to 0.01 (`SMALLEST_BUY`); the user sets "Max per stock buy". Server pipeline keeps 0.10.
-- [ ] 4. Setup slide 2.A, Circle's limits (needs step 1).
+- [ ] 4. Setup slide 2.A, Circle's rules on Base, right after the Base seller is deployed (Nico, 24 Nov): read `limits.read()`/`budget()`; after the owner's code, an amount cap for payments and a contract allowlist holding only the seller; say the agent cannot change them and that Arc testnet has only Nest's limits. Reset and read back after any test.
 - [ ] 5. Refusal shot: cap below a buy on Base, see `limit_exceeded`, reset (needs 2 on Base).
