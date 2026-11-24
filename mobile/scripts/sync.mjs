@@ -21,6 +21,13 @@ const ARC_USDC = '0x3600000000000000000000000000000000000000';
 if (arc.chainId !== 5042002 || arc.token.toLowerCase() !== ARC_USDC) throw new Error('arc-index.json is not the index seller for USDC on Arc testnet');
 const { chainId, token } = arc;
 const { seller, sellerKind, stocks, tickers } = indexSeller(arc, optional('../assets/brands.json')?.companies, stockDeployment.stocks);
+// Base mainnet, real USDC: the Chainlink-priced seller, once deployed. The app shows "Buy on Base mainnet" only when this is set.
+const BASE_USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const baseDeployment = optional('../../contracts/deployments/base-chainlink.json');
+if (baseDeployment && (baseDeployment.chainId !== 8453 || baseDeployment.token.toLowerCase() !== BASE_USDC || baseDeployment.kind !== 'ChainlinkIndexSeller'))
+  throw new Error('base-chainlink.json is not the Chainlink seller for USDC on Base mainnet');
+// Base USDC signs EIP-712 as "USD Coin" version "2".
+const baseChain = baseDeployment && { chainId: 8453, token: baseDeployment.token, seller: baseDeployment.seller, tokenName: 'USD Coin', tokenVersion: '2', sellerKind: 'chainlink' };
 // The agents stay registered on the ERC-8004 registry on Sepolia; the phone only reads it there.
 const REGISTRY_CHAIN = 11155111;
 const lookupFile = here('../../contracts/deployments/lookup.json');
@@ -48,6 +55,7 @@ writeFileSync(here('../turtle.config.json'), JSON.stringify({
   generationParams: GENERATION, responseFormat: responseFormat(DEMO_ORDER),
   // Circle's USDC signs EIP-712 as "USDC" version "2".
   chain: { chainId, token, seller, tokenName: 'USDC', tokenVersion: '2', sellerKind },
+  ...(baseChain ? { baseChain } : {}),
   lookup: { registry: lookup.registry, agentId: lookup.agentId, chainId: lookup.chainId },
   shop: { registry: shop.registry, agentId: shop.agentId, chainId: shop.chainId }, mirror }, null, 2) + '\n');
 const adapter = here('../../classifier/adapters/run-2b-mixed-v2-lr1e5/trained-lora-adapter.gguf');

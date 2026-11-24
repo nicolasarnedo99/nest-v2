@@ -1,0 +1,13 @@
+{
+  "chainId": 8453,
+  "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "seller": "0xf46f48677e11aae0f3354aa69b2fa10c8fd8dbe8",
+  "owner": "0x30ABfbE1Ae448515d2671D9E3C02f5Bf437d8048",
+  "maxAge": 90000,
+  "companies": 11,
+  "deployTransaction": "0xaa51a96d12f36819dc0e04e0b8c245bce6f386d6808f64e16aaed46d0c9b9fcf",
+  "listTransaction": "0x9d6016fe0f9ccac8de612d7767ff83478fd94327b3956e9e99a6e9afbdd61f9a",
+  "deployedAt": "2026-11-24T01:06:33.742Z",
+  "kind": "ChainlinkIndexSeller",
+  "listing": "contracts/chainlink-companies.json"
+}

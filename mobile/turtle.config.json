@@ -1065,6 +1065,14 @@
     "tokenVersion": "2",
     "sellerKind": "index"
   },
+  "baseChain": {
+    "chainId": 8453,
+    "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "seller": "0xf46f48677e11aae0f3354aa69b2fa10c8fd8dbe8",
+    "tokenName": "USD Coin",
+    "tokenVersion": "2",
+    "sellerKind": "chainlink"
+  },
   "lookup": {
     "registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
     "agentId": "11438",
