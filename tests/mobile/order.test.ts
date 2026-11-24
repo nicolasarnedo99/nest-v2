@@ -105,6 +105,24 @@ describe('buyCall on the Base seller (PythIndexSeller): buy(order, signature, pr
   });
 });
 
+describe('buyCall on the Base seller (ChainlinkIndexSeller): IndexSeller\'s buy(order, signature)', () => {
+  // The interface the contract is written to; its compiled ABI did not exist yet when this was written.
+  const chainlinkAbi = parseAbi(['struct Order { uint16 company; bytes32 orderId; address buyer; uint256 value; uint256 validAfter; uint256 validBefore; }',
+    'function buy(Order order, bytes signature) returns (uint256)']);
+  const chainlink = { ...chain, chainId: 8453, sellerKind: 'chainlink' };
+  const signature: Hex = `0x${'11'.repeat(65)}`;
+  it('encodes the two-argument buy with the uint16 order, the same call as the index seller', () => {
+    const { order } = buildOrder({ chain: chainlink, buyer, company: 300, eventId: 'phone-1-2', value: 10_000n, nowSeconds: now });
+    const call = buyCall(chainlink, order, signature);
+    expect([call.to, call.value]).toEqual([chainlink.seller, '0']);
+    expect(decodeFunctionData({ abi: chainlinkAbi, data: call.data }).args).toEqual([order, signature]);
+    expect(call.data).toBe(buyCall({ ...chain, sellerKind: 'index' }, order, signature).data);
+  });
+  it('takes no price update: the seller reads its Chainlink feed itself', () => {
+    expect(() => buyCall(chainlink, built().order, signature, ['0x504e'])).toThrow('price update');
+  });
+});
+
 describe('company ids past 255 (the index seller)', () => {
   const indexChain = { ...chain, sellerKind: 'index' };
   const order300 = () => buildOrder({ chain: indexChain, buyer, company: 300, eventId: 'phone-1-2', value: 500000n, nowSeconds: now });

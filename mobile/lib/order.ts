@@ -10,7 +10,7 @@ const BUY = 'function buy(Order order, bytes signature) returns (uint256 shares)
 // The company's width changes buy's selector (not the nonce), so the call must match the configured seller.
 const stockSellerAbi = parseAbi(['struct Order { uint8 company; bytes32 orderId; address buyer; uint256 value; uint256 validAfter; uint256 validBefore; }', BUY]);
 const indexSellerAbi = parseAbi(['struct Order { uint16 company; bytes32 orderId; address buyer; uint256 value; uint256 validAfter; uint256 validBefore; }', BUY]);
-// The Base seller (PythIndexSeller): IndexSeller's order, plus the Pyth price update the buy is priced from.
+// The Pyth Base seller (PythIndexSeller): IndexSeller's order, plus the Pyth price update the buy is priced from. The Chainlink one takes IndexSeller's buy.
 const pythSellerAbi = parseAbi(['struct Order { uint16 company; bytes32 orderId; address buyer; uint256 value; uint256 validAfter; uint256 validBefore; }',
   'function buy(Order order, bytes signature, bytes[] priceUpdate) returns (uint256 shares)']);
 
@@ -40,7 +40,7 @@ export function buyCall(chain: Chain, order: Order, signature: Hex, priceUpdate?
   const pyth = chain.sellerKind === 'pyth';
   if (pyth !== (priceUpdate !== undefined)) throw new Error(pyth ? 'A buy on the Pyth seller needs a price update' : 'Only the Pyth seller takes a price update');
   const data = pyth ? encodeFunctionData({ abi: pythSellerAbi, functionName: 'buy', args: [order, signature, priceUpdate!] })
-    : encodeFunctionData({ abi: chain.sellerKind === 'index' ? indexSellerAbi : stockSellerAbi, functionName: 'buy', args: [order, signature] });
+    : encodeFunctionData({ abi: chain.sellerKind === 'index' || chain.sellerKind === 'chainlink' ? indexSellerAbi : stockSellerAbi, functionName: 'buy', args: [order, signature] });
   return { to: chain.seller, value: '0', data };
 }
 
