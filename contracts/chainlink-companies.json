@@ -88,5 +88,14 @@
     "stockName": "Tesla, a tokenised demo index share (Nest)",
     "marketFeed": "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4",
     "alwaysOnFeed": "0xa5Ccd0315346b9A8A1D0AFEcD7Cc4e820e405e96"
+  },
+  {
+    "id": 499,
+    "ticker": "CRCL",
+    "name": "Circle Internet Group",
+    "symbol": "sCRCL",
+    "stockName": "Circle Internet Group, a tokenised demo index share (Nest)",
+    "marketFeed": "0x0231cF2635D1E17bB5c2462cc7504Ba1fBd61f33",
+    "alwaysOnFeed": "0x0000000000000000000000000000000000000000"
   }
 ]

@@ -3,7 +3,11 @@
     "PODD": { "qid": "Q104480795", "source": "https://www.wikidata.org/wiki/Q104480795", "note": "Insulet has no English Wikipedia article; the S&P 500 list shows a red link." },
     "FDXF": { "qid": "Q140041598", "source": "https://www.wikidata.org/wiki/Q140041598", "note": "FedEx Freight's Wikipedia link redirects to a section of FedEx, whose item would merge the two companies." }
   },
+  "extraCompanies": [
+    { "ticker": "CRCL", "name": "Circle Internet Group", "qid": "Q17007851", "aliases": ["Circle", "Circle Internet Financial"], "source": "https://www.wikidata.org/wiki/Q17007851", "note": "Not in the S&P 500. Listed because the Base seller prices it with Chainlink's Coinbase CRCL feed, so a Circle wallet can buy Circle." }
+  ],
   "brands": [
+    { "name": "Circle K", "aliases": [], "company": null, "source": "https://en.wikipedia.org/wiki/Circle_K", "note": "Owned by Alimentation Couche-Tard (Toronto), no S&P 500 parent. Without this row a bare CIRCLE K fuel line picked Circle (CRCL) on 24 Nov." },
     { "name": "Careem", "aliases": ["Careem Rides"], "company": "UBER", "source": "https://en.wikipedia.org/wiki/Careem", "note": "Uber bought Careem in 2020. Since 2023, e& holds a majority of the Careem super app, but Uber still owns Careem's ride-hailing business. server/merchants.json says null for Careem; resolve this before the eval." },
     { "name": "YouTube Premium", "aliases": ["YouTube Music", "YouTube TV", "YouTube Red"], "company": "GOOGL", "source": "https://en.wikipedia.org/wiki/YouTube_Premium" },
     { "name": "Xbox", "aliases": ["Xbox Game Pass", "Xbox Live", "Xbox network"], "company": "MSFT", "qid": "Q132020", "source": "https://en.wikipedia.org/wiki/Xbox" },

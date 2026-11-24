@@ -25,7 +25,8 @@ describe('brand table', () => {
     expect(tickers.size).toBe(table.companies.length);
     for (const c of table.companies) expect(c.qid).toMatch(/^Q\d+$/);
     for (const b of table.brands) {
-      expect(tickers.has(b.company), `${b.name} → ${b.company}`).toBe(true);
+      // null: a brand known to have no listed parent (brands-manual.json), so a line naming it buys nothing.
+      expect(b.company === null || tickers.has(b.company), `${b.name} → ${b.company}`).toBe(true);
       expect(b.name.length).toBeGreaterThan(0);
       expect(Array.isArray(b.aliases)).toBe(true);
     }
@@ -46,8 +47,16 @@ describe('brand table', () => {
     for (const c of table.companies) expect(own.has(c.qid), c.ticker).toBe(true);
   });
 
+  it('keeps Circle after the S&P 500, so no S&P id moves, and rules out Circle K', () => {
+    // The Base seller prices Circle with Chainlink, so a Circle wallet can buy Circle; Circle K fuel stops are Couche-Tard's.
+    expect(table.companies.at(-1)).toEqual({ ticker: 'CRCL', name: 'Circle Internet Group', qid: 'Q17007851' });
+    expect(table.companies.slice(0, -1).map(c => c.ticker)).toEqual([...table.companies.slice(0, -1).map(c => c.ticker)].sort());
+    expect(table.brands.find(b => b.name === 'Circle K')?.company).toBeNull();
+    expect(table.brands.find(b => b.name === 'Circle Internet Group')?.aliases).toContain('Circle');
+  });
+
   it('is sorted, so a rebuild diffs cleanly', () => {
-    const keys = table.brands.map(b => [b.company, b.name.toLowerCase()]);
+    const keys = table.brands.map(b => [b.company ?? '', b.name.toLowerCase()]);
     const sorted = [...keys].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
     expect(keys).toEqual(sorted);
   });

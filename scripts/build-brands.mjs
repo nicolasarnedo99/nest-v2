@@ -11,7 +11,8 @@
 //        - the company's or a first-hop item's "brand" (P1716);
 //        - its "product or material produced" (P1056) only when that product names the owner as "manufacturer"
 //          (P176) or "developer" (P178): a specific product (iPhone), not a generic class (automobile).
-//   4. scripts/brands-manual.json: brands Nest handles that Wikidata misses, one cited source per row.
+//   4. scripts/brands-manual.json: brands Nest handles that Wikidata misses, one cited source per row, and companies outside
+//      the S&P 500 that a seller lists (extraCompanies), kept after it so no S&P 500 company's id moves.
 //
 // Filter rules (an item is dropped when any applies)
 //   - no English or default ('mul') label;
@@ -237,9 +238,15 @@ async function main() {
   }
   for (const [q, tickers] of found) for (const t of tickers) put(entities.get(q).label, entities.get(q).aliases, t, q);
 
-  const known = new Set(companies.map(c => c.ticker));
+  const extra = manual.extraCompanies ?? [];
+  for (const c of extra) {
+    if (!c.source) throw new Error(`brands-manual.json: ${c.ticker} has no source`);
+    put(c.name, c.aliases ?? [], c.ticker, c.qid);
+  }
+  const known = new Set([...companies, ...extra].map(c => c.ticker));
   for (const m of manual.brands) {
-    if (!known.has(m.company)) throw new Error(`brands-manual.json: ${m.name} → ${m.company} is not an S&P 500 ticker`);
+    // company null: a brand known to have no listed parent, so a line naming it buys nothing (Circle K is not Circle).
+    if (m.company !== null && !known.has(m.company)) throw new Error(`brands-manual.json: ${m.name} → ${m.company} is not a known ticker`);
     if (!m.source) throw new Error(`brands-manual.json: ${m.name} has no source`);
     put(m.name, m.aliases ?? [], m.company, m.qid);
   }
@@ -253,9 +260,10 @@ async function main() {
       license: 'Wikidata CC0; Wikipedia list CC BY-SA 4.0',
       builtAt: new Date().toISOString().slice(0, 10),
     },
-    companies: companies.filter(c => tickerOf.get(c.qid) === c.ticker).sort((a, b) => order(a.ticker, b.ticker)), // one row per company
+    companies: [...companies.filter(c => tickerOf.get(c.qid) === c.ticker).sort((a, b) => order(a.ticker, b.ticker)), // one row per company
+      ...extra.map(({ ticker, name, qid }) => ({ ticker, name, qid }))],
     brands: [...brands.values()].map(r => ({ ...r, aliases: r.aliases.sort(order) }))
-      .sort((a, b) => order(a.company, b.company) || order(a.name.toLowerCase(), b.name.toLowerCase()) || order(a.name, b.name)),
+      .sort((a, b) => order(a.company ?? '', b.company ?? '') || order(a.name.toLowerCase(), b.name.toLowerCase()) || order(a.name, b.name)),
   };
   const json = JSON.stringify(out).replace(/\},\{/g, '},\n{'); // one row per line: compact, and diffs stay line-sized
   writeFileSync(OUT, json + '\n');

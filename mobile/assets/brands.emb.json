@@ -2,7 +2,7 @@
   "model": "EMBEDDINGGEMMA_300M_Q4_0",
   "document": "title: none | text: {name}",
   "dim": 256,
-  "rows": 9906,
-  "brands": "b98eea6f70233898dd5603edde071feada2439f07f0f3015a8c06d68def804de",
-  "seconds": 6.8
+  "rows": 9910,
+  "brands": "e13cfcccd795d510d661020622c3b28194f413783a7428500497e2733374e087",
+  "seconds": 5.8
 }

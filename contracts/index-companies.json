@@ -2992,5 +2992,11 @@
     "symbol": "sZTS",
     "stockName": "Stand-in Zoetis share (Nest demo)",
     "priceUsd": "100"
+  },
+  {
+    "name": "Circle Internet Group",
+    "symbol": "sCRCL",
+    "stockName": "Stand-in Circle Internet Group share (Nest demo)",
+    "priceUsd": "100"
   }
 ]
