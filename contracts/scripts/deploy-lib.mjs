@@ -1,13 +1,14 @@
 // Deploys the demo's contracts with viem. Used by scripts/deploy.mjs for
 // Sepolia and by the tests for a local chain, so both exercise the same code.
 import { readFileSync } from 'node:fs';
-import { encodeFunctionData, parseUnits, zeroHash } from 'viem';
+import { encodeFunctionData, parseUnits, zeroAddress, zeroHash } from 'viem';
 
 const load = name => JSON.parse(readFileSync(new URL(`../artifacts/${name}.json`, import.meta.url), 'utf8'));
 export const artifacts = {
   token: load('TetherTokenOFTExtension'), proxy: load('ERC1967Proxy'),
   seller: load('StockSeller'), stock: load('StandInStock'), indexSeller: load('IndexSeller'),
-  pythIndexSeller: load('PythIndexSeller'), mockPyth: load('MockPyth')
+  pythIndexSeller: load('PythIndexSeller'), mockPyth: load('MockPyth'),
+  chainlinkIndexSeller: load('ChainlinkIndexSeller'), mockAggregator: load('MockAggregator')
 };
 export const companies = JSON.parse(readFileSync(new URL('../companies.json', import.meta.url), 'utf8'));
 
@@ -103,6 +104,34 @@ export async function listPythCompanies({ publicClient, walletClient }, seller, 
     const hash = await retry(() => walletClient.writeContract({ address: seller, abi, functionName: 'list',
       args: [batch.map(c => c.id), batch.map(c => c.stockName), batch.map(c => c.symbol), batch.map(c => c.marketFeed),
         batch.map(c => c.alwaysOnFeed ?? zeroHash)] }));
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== 'success') throw new Error(`Listing failed: ${hash}`);
+    batches.push({ hash, ids: [batch[0].id, batch.at(-1).id], gasUsed: receipt.gasUsed });
+  }
+  return batches;
+}
+
+// The Chainlink index seller prices each buy from the company's Chainlink feeds, refusing answers older than `maxAge` seconds.
+// The deployer owns it, lists with listChainlinkCompanies and takes the USDC buyers paid with its `withdraw`.
+export const deployChainlinkIndexSeller = (clients, token, maxAge) =>
+  deployer(clients)(artifacts.chainlinkIndexSeller, [token, maxAge]);
+
+// listPythCompanies for the Chainlink index seller: a company carries its own `id` (contracts/chainlink-companies.json lists only
+// the tickers Chainlink prices, under their index in the app's config) and its feed addresses; `alwaysOnFeed` may be left out.
+// Ids already listed are skipped, so a run that stopped halfway can be repeated.
+export async function listChainlinkCompanies({ publicClient, walletClient }, seller, list, batchSize) {
+  const abi = artifacts.chainlinkIndexSeller.abi;
+  const pending = [];
+  for (const company of list) {
+    const [marketFeed] = await retry(() => publicClient.readContract({ address: seller, abi, functionName: 'listings', args: [company.id] }));
+    if (marketFeed === zeroAddress) pending.push(company);
+  }
+  const batches = [];
+  for (let start = 0; start < pending.length; start += batchSize) {
+    const batch = pending.slice(start, start + batchSize);
+    const hash = await retry(() => walletClient.writeContract({ address: seller, abi, functionName: 'list',
+      args: [batch.map(c => c.id), batch.map(c => c.stockName), batch.map(c => c.symbol), batch.map(c => c.marketFeed),
+        batch.map(c => c.alwaysOnFeed ?? zeroAddress)] }));
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
     if (receipt.status !== 'success') throw new Error(`Listing failed: ${hash}`);
     batches.push({ hash, ids: [batch[0].id, batch.at(-1).id], gasUsed: receipt.gasUsed });
