@@ -81,6 +81,25 @@ describe('parseLog: a record, never a control', () => {
     expect(oddChain.pay).toEqual({ state: 'bought', transaction: '0x3', confirmed: true });
   });
 
+  it('keeps the Chainlink price and feed a buy on Base used, and drops a bad one', () => {
+    const priced = { feed: `0x${'aa'.repeat(20)}`, session: '24/7', price: '230.12345', updatedAt: 1795530600 };
+    const [good, ...bad] = parseLog(JSON.stringify([priced, { ...priced, feed: `0x${'ab'.repeat(32)}` }, { ...priced, session: 'night' }, { ...priced, price: '-1' },
+      { ...priced, updatedAt: 'soon' }].map((chainlink, i) => decision(i, { pay: { state: 'bought', transaction: '0x1', confirmed: true, chain: 'base', chainlink } } as never)))).entries as any[];
+    expect(good.pay.chainlink).toEqual(priced);
+    for (const entry of bad) expect(entry.pay).toEqual({ state: 'bought', transaction: '0x1', confirmed: true, chain: 'base' });
+  });
+
+  it('keeps which company Always find bought, and drops a buy whose Always find company is unreadable, since it decides holdings', () => {
+    const alwaysFind = { company: 'NVIDIA', instead: "Costco isn't buyable on Base" };
+    const { entries, problem } = parseLog(JSON.stringify([
+      decision(1, { company: 'Costco', pay: { state: 'bought', value: '0.50', transaction: '0x1', confirmed: true, alwaysFind } } as never),
+      decision(2, { company: 'Costco', pay: { state: 'bought', value: '0.50', transaction: '0x2', confirmed: true, alwaysFind: { company: '', instead: 'x' } } } as never),
+      decision(3, { company: 'Costco', pay: { state: 'bought', value: '0.50', transaction: '0x3', confirmed: true, alwaysFind: 'NVIDIA' } } as never)]));
+    expect(entries.map(e => e.at)).toEqual([1]);
+    expect((entries[0] as any).pay.alwaysFind).toEqual(alwaysFind);
+    expect(problem).toMatch(/2/);
+  });
+
   it('drops malformed entries, keeps the good ones and says how many were dropped', () => {
     const { entries, problem } = parseLog(JSON.stringify([decision(1), { at: 'x' }, { ...decision(2), seconds: 'fast' }, null]));
     expect(entries.map(e => e.at)).toEqual([1]);

@@ -109,6 +109,17 @@ describe('paySteps: the invest after an order', () => {
     expect(invest(shop(), owner, pay).text).toBe('Invested 1.00 in Amazon (owner of Amazon.ae), a tokenised demo index share · Pyth: 250 USD a share at 14:30:00 UTC');
   });
 
+  it('says an invest on Base priced by Chainlink names the price and which feed', () => {
+    const pay = { state: 'bought', value: '1', transaction: BUY, confirmed: true, chain: 'base',
+      chainlink: { feed: `0x${'aa'.repeat(20)}`, session: '24/7', price: '250', updatedAt: 1795530600 } } as Pay;
+    expect(invest(shop(), owner, pay).text).toBe('Invested 1.00 in Amazon (owner of Amazon.ae), a tokenised demo index share · Chainlink: 250 USD a share, 24/7 feed, updated 14:30:00 UTC');
+  });
+
+  it('names the company Always find invested in, instead of the target', () => {
+    const pay = { state: 'bought', value: '1', transaction: BUY, confirmed: true, alwaysFind: { company: 'NVIDIA', instead: "Amazon isn't buyable on Base" } } as Pay;
+    expect(invest(shop(), owner, pay).text).toBe('Invested 1.00 in NVIDIA (Always find: your biggest holding)');
+  });
+
   it('waits for the order, and is skipped when the order fails', () => {
     expect(invest(shop({ state: 'paying', transaction: undefined }))).toMatchObject({ state: 'pending' });
     expect(invest(shop({ state: 'paying', error: 'Declined' }))).toMatchObject({ state: 'skipped' });
@@ -229,8 +240,26 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
     expect(t({ company: 'Apple', pay: { ...onBase, pricedAt: { feed: FEED, price: '230.12345', publishTime: 1795530600 } } }).at(-1)).toEqual({ key: 'buy', state: 'done',
       title: 'Bought 4.00 of Apple, a tokenised demo index share', detail: 'Base mainnet, real USDC · Pyth: 230.12345 USD a share at 14:30:00 UTC · Circle Agent Wallet, approved on this phone',
       transaction: TX });
-    expect(t({ company: 'Apple', pay: onBase }).at(-1)!.detail).toBe('Base mainnet, real USDC · Pyth price not read back · Circle Agent Wallet, approved on this phone');
+    expect(t({ company: 'Apple', pay: onBase }).at(-1)!.detail).toBe('Base mainnet, real USDC · price not read back · Circle Agent Wallet, approved on this phone');
     expect(t({ company: 'Apple', pay: { ...onBase, confirmed: false } }).at(-1)!.title).toBe('The buy failed on Base');
+  });
+
+  it('says a buy on Base priced by Chainlink names the price and the feed: market, 24/7, or one not in the listing', () => {
+    const onBase = { ...bought, wallet: 'circle', chain: 'base' };
+    const chainlink = { feed: `0x${'aa'.repeat(20)}`, session: 'market', price: '230.12345', updatedAt: 1795530600 };
+    expect(t({ company: 'Apple', pay: { ...onBase, chainlink } }).at(-1)!.detail)
+      .toBe('Base mainnet, real USDC · Chainlink: 230.12345 USD a share, market feed, updated 14:30:00 UTC · Circle Agent Wallet, approved on this phone');
+    expect(t({ company: 'Apple', pay: { ...onBase, chainlink: { ...chainlink, session: 'other' } } }).at(-1)!.detail)
+      .toContain('Chainlink: 230.12345 USD a share, feed 0xaaaa…aaaa (not in its listing), updated 14:30:00 UTC');
+  });
+
+  it('shows Always find as its own step, with why nothing else was bought, then the buy of the biggest holding', () => {
+    const alwaysFind = { company: 'NVIDIA', instead: "Costco isn't buyable on Base" };
+    const steps = t({ company: 'Costco', pay: { ...bought, wallet: 'circle', alwaysFind } });
+    expect(steps.map(step => step.key)).toEqual(['decide', 'find', 'buy']);
+    expect(steps[1]).toEqual({ key: 'find', state: 'done', title: 'Always find: your biggest holding, NVIDIA', detail: "Costco isn't buyable on Base" });
+    expect(steps[2]!.title).toBe('Bought 4.00 of NVIDIA');
+    expect(t({ company: 'Costco', pay: { state: 'signing', value: '4', alwaysFind } }).at(-1)).toMatchObject({ key: 'buy', state: 'active', title: 'Buying 4.00 of NVIDIA' });
   });
 
   it('test funds received are one done step, naming the network', () => {

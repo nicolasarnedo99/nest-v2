@@ -3,7 +3,7 @@
 import { parseAmount } from '../../server/money';
 import { formatUnits } from 'viem';
 import { INDEX_SHARE, buyChain, buyFailed, money, orderToken, shown } from './holdings';
-import { investedIn, showExplanation } from './bought';
+import { ALWAYS_FIND, investedIn, showExplanation } from './bought';
 import type { Entry, InvestTarget, Order, Pay, WouldPay } from './log';
 
 export type StepState = 'done' | 'active' | 'pending' | 'failed' | 'skipped';
@@ -59,7 +59,8 @@ export function paySteps(order: Order, invest?: InvestTarget, pay?: Pay): PaySte
 }
 
 function investStep(order: Order, { company, reason, of }: InvestTarget, pay?: Pay): PayStep {
-  const target = of === company ? company : `${company} (${reason} of ${of})`; // "Apple", not "Apple (owner of Apple)"
+  const target = pay?.alwaysFind ? `${pay.alwaysFind.company} (${ALWAYS_FIND})`
+    : of === company ? company : `${company} (${reason} of ${of})`; // "Apple", not "Apple (owner of Apple)"
   let value = '';
   try { if (pay?.value !== undefined) value = `${money(parseAmount(pay.value))} `; } catch { /* an unreadable amount is left out */ }
   const step = (state: StepState, text: string): PayStep => ({ key: 'invested', state, text, ...(pay?.transaction ? { transaction: pay.transaction } : {}) });
@@ -68,15 +69,18 @@ function investStep(order: Order, { company, reason, of }: InvestTarget, pay?: P
   if (!pay) return step('active', `Investing in ${target}…`);
   if (pay.error?.startsWith('Nothing bought')) return step('skipped', pay.error);
   if (pay.error !== undefined) return step('failed', `Invest in ${target} failed: ${pay.error}`);
-  if (pay.state === 'bought') return pay.confirmed ? step('done', (pay.chain === 'base' ? [`Invested ${value}in ${target}, ${INDEX_SHARE}`, pythNote(pay)]
+  if (pay.state === 'bought') return pay.confirmed ? step('done', (pay.chain === 'base' ? [`Invested ${value}in ${target}, ${INDEX_SHARE}`, priceNote(pay)]
       : [`Invested ${value}in ${target}`, gasNote(pay, 'gasless buy')]).filter(Boolean).join(' · '))
     : step('failed', `Invest in ${target} failed on ${buyChain(pay)}`);
   return step('active', `Investing ${value}in ${target}…`);
 }
 
-// The Pyth price a buy on Base was bought at, as its PricedAt log said.
-const pythNote = (pay: Pay) => pay.pricedAt
-  ? `Pyth: ${pay.pricedAt.price} USD a share at ${new Date(pay.pricedAt.publishTime * 1000).toISOString().slice(11, 19)} UTC` : 'Pyth price not read back';
+// The price a buy on Base was bought at, as the seller's PricedAt log said: Chainlink's and which feed, or Pyth's.
+const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(11, 19);
+const FEEDS = { market: 'market feed', '24/7': '24/7 feed' } as const;
+const priceNote = ({ chainlink: c, pricedAt: p }: Pay) =>
+  c ? `Chainlink: ${c.price} USD a share, ${c.session === 'other' ? `feed ${short(c.feed)} (not in its listing)` : FEEDS[c.session]}, updated ${utc(c.updatedAt)} UTC`
+  : p ? `Pyth: ${p.price} USD a share at ${utc(p.publishTime)} UTC` : 'price not read back';
 
 // What a buy paid for gas: on Arc the wallet pays it in USDC (18 decimals); a Sepolia buy (a UserOperation) was sponsored.
 export const gasNote = (pay: Pay, sponsored: string) => pay.gas ? `Gas ${Number(formatUnits(BigInt(pay.gas), 18)).toFixed(4)} USDC` : pay.userOperation ? sponsored : '';
@@ -107,7 +111,7 @@ export const wouldPayLine = (w: WouldPay) =>
 
 // The entry sheet's story of a card decision, top to bottom: decide, pay the lookup, the owner, the category, buy.
 // One headline and one muted detail per step; a step that never ran is left out, so nothing is said twice.
-export type TimelineStep = { key: 'decide' | 'lookup' | 'owner' | 'category' | 'buy' | 'found' | 'paid' | 'invested'; state: StepState; title: string; detail: string; transaction?: string };
+export type TimelineStep = { key: 'decide' | 'lookup' | 'owner' | 'category' | 'find' | 'buy' | 'found' | 'paid' | 'invested'; state: StepState; title: string; detail: string; transaction?: string };
 type Decided = Exclude<Entry, { order: Order }>;
 
 export function timeline(entry: Decided): TimelineStep[] {
@@ -135,6 +139,7 @@ export function timeline(entry: Decided): TimelineStep[] {
       : { key: 'owner', state: 'done', title: 'Not a listed company', detail: lookup.operator ? `operated by ${lookup.operator}` : 'unknown to the lookup' });
   }
   if (category) out.push({ key: 'category', state: 'done', title: `${category.name} → its leader, ${category.leader}`, detail: `matched on this phone · score ${category.score.toFixed(2)}` });
+  if (pay?.alwaysFind) out.push({ key: 'find', state: 'done', title: `${ALWAYS_FIND}, ${pay.alwaysFind.company}`, detail: pay.alwaysFind.instead });
 
   const [company] = investedIn(entry);
   const value = pay?.value !== undefined ? shown(pay.value) : '';
@@ -144,7 +149,7 @@ export function timeline(entry: Decided): TimelineStep[] {
   else if (pay?.state === 'bought') out.push(pay.confirmed === false
     ? { key: 'buy', state: 'failed', title: buyFailed(pay), detail: `${company ?? entry.merchant} · reverted`, ...tx(pay.transaction) }
     : pay.chain === 'base' ? { key: 'buy', state: 'done', title: `Bought ${of}, ${INDEX_SHARE}`,
-      detail: ['Base mainnet, real USDC', pythNote(pay), 'Circle Agent Wallet, approved on this phone'].join(' · '), ...tx(pay.transaction) }
+      detail: ['Base mainnet, real USDC', priceNote(pay), 'Circle Agent Wallet, approved on this phone'].join(' · '), ...tx(pay.transaction) }
     : { key: 'buy', state: 'done', title: `Bought ${of}`, detail: (pay.wallet === 'circle' ? ['Circle Agent Wallet, approved on this phone', 'gas sponsored by Circle']
       : ['signed on this phone', gasNote(pay, 'gas paid by the paymaster')]).filter(Boolean).join(' · '), ...tx(pay.transaction) });
   else if (pay) out.push({ key: 'buy', state: 'active', title: `Buying ${of}`, detail: WAITING[pay.state] });

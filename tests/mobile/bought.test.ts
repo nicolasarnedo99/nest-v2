@@ -19,6 +19,10 @@ describe('boughtLine: the company the buy went to, mirroring App.tsx', () => {
     expect(boughtLine(e({ pay, lookup: { state: 'done', operator: 'X', listedParent: null }, category: { name: 'Food delivery and rides', leader: 'Uber', score: 0.5 } })))
       .toEqual({ title: 'Bought 1.00 of Uber', reason: 'leader of Food delivery and rides' });
   });
+  it('the biggest holding, when Always find bought it because nothing else could be', () => {
+    expect(boughtLine(e({ company: 'Costco', placement: 'picked', pay: { ...pay, alwaysFind: { company: 'NVIDIA', instead: "Costco isn't buyable on Base" } } })))
+      .toEqual({ title: 'Bought 1.00 of NVIDIA', reason: 'Always find: your biggest holding' });
+  });
   it('says nothing for a failed, unconfirmed or missing buy', () => {
     expect(boughtLine(e({ company: 'Apple', pay: { ...pay, confirmed: false } }))).toBeNull();
     expect(boughtLine(e({ company: 'Apple', pay: { state: 'mining' } }))).toBeNull();

@@ -40,6 +40,16 @@ describe('ring: the confirmed message while the payment runs, and how it ends', 
     expect(ring(decision({ lookup: listed, pay: bought }), ASKED)).toEqual({ state: 'done', text: 'Bought 4.00 of Uber' });
   });
 
+  it('says when Always find chose the company', () => {
+    const alwaysFind = { company: 'NVIDIA', instead: 'not a listed company, and no category was a clear match' };
+    expect(ring(decision({ lookup: { ...listed, listedParent: null }, pay: { ...bought, alwaysFind } }), ASKED)).toEqual({ state: 'done', text: 'Bought 4.00 of NVIDIA · Always find' });
+    const target = { company: 'Apple', reason: 'owner', of: 'Apple' };
+    expect(ring(order({ state: 'done' }, { invest: target, pay: { ...bought, value: '23.36', alwaysFind } }), 'Buy AirPods 4'))
+      .toEqual({ state: 'done', text: 'Ordered AirPods 4 · invested 23.36 in NVIDIA · Always find' });
+    expect(ring(order({ state: 'done' }, { invest: target, pay: { state: 'sending', value: '23.36', alwaysFind, error: 'PAYMASTER_ERROR' } }), 'Buy AirPods 4'))
+      .toMatchObject({ reason: 'Investing in NVIDIA failed: PAYMASTER_ERROR' });
+  });
+
   it('a payment that buys nothing ends plainly, with no retry', () => {
     expect(ring(decision({ lookup: { ...listed, listedParent: null }, pay: { state: 'signing', error: 'Nothing bought: not a listed company' } }), ASKED))
       .toEqual({ state: 'ended', text: 'Nothing bought: not a listed company' });

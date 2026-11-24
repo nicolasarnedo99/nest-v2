@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boughtCompany, holdings, money, summarise } from '../../mobile/lib/holdings.js';
+import { biggestHolding, boughtCompany, holdings, money, summarise } from '../../mobile/lib/holdings.js';
 import type { Entry } from '../../mobile/lib/log.js';
 
 const decision = (over: Partial<Entry> & Record<string, unknown>): Entry =>
@@ -146,5 +146,60 @@ describe('test funds received', () => {
     const entry = { at: 1, merchant: 'Received 10.00 USDC', model: 'Arc testnet balance', received: '10' } as Entry;
     expect(summarise(entry)).toEqual({ pill: 'Received', line: 'Test funds on Arc testnet', company: null });
     expect(holdings([entry])).toEqual([]);
+  });
+});
+
+describe('Always find: the buy goes to the company it found, not the one the entry named', () => {
+  const found = { company: 'NVIDIA', instead: "Costco isn't buyable on Base" };
+  const pay = { state: 'bought', value: '0.50', confirmed: true, wallet: 'circle', alwaysFind: found };
+  it('counts it under the found company, and says so in the activity line', () => {
+    const e = decision({ company: 'Costco', pay });
+    expect(boughtCompany(e)).toBe('NVIDIA');
+    expect(holdings([e])).toEqual([{ company: 'NVIDIA', invested: 500000n, buys: 1 }]);
+    expect(summarise(e)).toEqual({ pill: 'Bought', line: 'NVIDIA · 0.50 invested · Always find', company: 'NVIDIA' });
+  });
+  it('for an order too, over its invest target', () => {
+    const order = { at: 1, merchant: 'AirPods', model: 'Nest demo shop', order: { state: 'done', productId: 'p', title: 'AirPods', amount: '1', priceAed: '1', source: 'live' },
+      invest: { company: 'Apple', reason: 'owner', of: 'Apple' }, pay } as Entry;
+    expect(boughtCompany(order)).toBe('NVIDIA');
+  });
+});
+
+describe('biggestHolding: what Always find buys', () => {
+  let at = 0;
+  // Newer entries get a later `at`, as the log records them.
+  const buy = (company: string, value: string, pay: object = { wallet: 'circle' }) =>
+    ({ at: ++at, merchant: 'M', model: 'm', company, explanation: 'x', seconds: 1, pay: { state: 'bought', value, confirmed: true, ...pay } }) as Entry;
+  it('picks the company with the most invested, summed over its buys', () => {
+    expect(biggestHolding([buy('Apple', '0.60'), buy('NVIDIA', '0.50'), buy('NVIDIA', '0.20')], 'arc')).toBe('NVIDIA');
+  });
+  it('counts only buys on the chain the buy will use: Base, or Arc (gas paid in USDC, or the Circle Agent Wallet)', () => {
+    const list = [buy('Apple', '5.00', { chain: 'base', wallet: 'circle' }), buy('NVIDIA', '1.00'), buy('Tesla', '0.50', { gas: '1' }),
+      buy('Amazon', '9.00', { userOperation: '0xop' }), buy('Walmart', '9.00', {})]; // two Sepolia buys, from before the move to Arc
+    expect(biggestHolding(list, 'base')).toBe('Apple');
+    expect(biggestHolding(list, 'arc')).toBe('NVIDIA');
+    expect(biggestHolding([buy('Tesla', '0.50', { gas: '1' })], 'arc')).toBe('Tesla');
+  });
+  it('breaks a tie with the company bought most recently', () => {
+    const [older, newer] = [buy('Apple', '0.50'), buy('Tesla', '0.50')];
+    expect(biggestHolding([newer, older], 'arc')).toBe('Tesla');
+    expect(biggestHolding([older, newer], 'arc')).toBe('Tesla');
+    expect(biggestHolding([older, newer, buy('Apple', '0.25')], 'arc')).toBe('Apple'); // recency only breaks ties: 0.75 beats 0.50
+  });
+  it('is null with no holdings on that chain', () => {
+    expect(biggestHolding([], 'arc')).toBeNull();
+    expect(biggestHolding([buy('Apple', '1.00')], 'base')).toBeNull();
+  });
+  it('ignores buys that were unconfirmed, failed, still running or bought nothing', () => {
+    const list = [buy('Apple', '0.10'),
+      { ...buy('NVIDIA', '9.00'), pay: { state: 'bought', value: '9.00', confirmed: false, wallet: 'circle' } } as Entry,
+      { ...buy('NVIDIA', '9.00'), pay: { state: 'sending', value: '9.00', wallet: 'circle', error: 'Bundler unreachable' } } as Entry,
+      { ...buy('NVIDIA', '9.00'), pay: { state: 'mining', value: '9.00', wallet: 'circle' } } as Entry,
+      { ...buy('NVIDIA', '9.00'), pay: { state: 'signing', error: 'Nothing bought: no holdings yet for Always find' } } as Entry];
+    expect(biggestHolding(list, 'arc')).toBe('Apple');
+  });
+  it('counts an earlier Always find buy under the company it bought', () => {
+    const found = { company: 'Tesla', instead: 'not a listed company' };
+    expect(biggestHolding([buy('Apple', '0.40'), buy('Costco', '0.50', { wallet: 'circle', alwaysFind: found })], 'arc')).toBe('Tesla');
   });
 });

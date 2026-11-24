@@ -4,14 +4,17 @@ import { formatMicro, parseAmount } from '../../server/money';
 import { money } from './holdings';
 import type { Placement } from './merchant';
 import type { PricedAt } from './pyth';
+import type { ChainlinkPrice } from './chainlink';
 
 // `source` is where the lookup's answer came from ("demo data"); entries saved before it was recorded have none.
 // `wallet: 'circle'` marks a lookup or buy paid by the Circle Agent Wallet instead of this phone's own (display only).
 export type Lookup = { state: 'paying' | 'done'; operator?: string | null; listedParent?: string | null; fee?: string; transaction?: string; error?: string; agent?: string; source?: string; wallet?: 'circle' };
 // `userOperation` marks a buy sent on Sepolia before Nest moved to Arc; `gas` is what an Arc buy paid for gas, in USDC wei (18 decimals) as digits.
-// `chain: 'base'` marks a buy on Base mainnet from the Pyth seller, and `pricedAt` the Pyth price it was bought at; absent is Arc testnet.
+// `chain: 'base'` marks a buy on Base mainnet; absent is Arc testnet. `chainlink` is the Chainlink price it was bought at, `pricedAt` the Pyth one.
+// `alwaysFind` marks a buy of the biggest holding, made because the entry had no company the seller lists; `instead` is why.
 export type Pay = { state: 'signing' | 'sending' | 'mining' | 'bought'; value?: string; transaction?: string; userOperation?: string; confirmed?: boolean; gas?: string; error?: string; wallet?: 'circle';
-  chain?: 'base'; pricedAt?: PricedAt };
+  chain?: 'base'; pricedAt?: PricedAt; chainlink?: ChainlinkPrice; alwaysFind?: AlwaysFind };
+export type AlwaysFind = { company: string; instead: string };
 // `model` is the label of the model that decided; entries saved before the model choice carry `tuned` instead.
 // A demo shop order, or a Bitrefill item bought from the mirror (`seller: 'bitrefill'`). `amount` is micro-units of the paid token as digits:
 // USDC on Arc, or USD₮0 for an order whose `network` is Sepolia (before the move to Arc).
@@ -112,6 +115,9 @@ function clean(raw: unknown): Entry | null {
 
 function cleanPay(p: any): Pay | null {
   if (!p || typeof p !== 'object' || !STATES.includes(p.state) || !optional(p.transaction, 'string') || !optional(p.userOperation, 'string') || !optional(p.confirmed, 'boolean') || !optional(p.error, 'string')) return null;
+  // Which company Always find bought decides the holdings, so an unreadable one drops the buy, like an order's invest.
+  const f = p.alwaysFind;
+  if (f !== undefined && (!f || typeof f !== 'object' || typeof f.company !== 'string' || f.company === '' || typeof f.instead !== 'string')) return null;
   // A buy that was neither finished nor failed may still have landed, so it is never shown as pending.
   const sent = p.transaction ? ` (transaction ${p.transaction})` : p.userOperation ? ` (UserOperation ${p.userOperation})` : '';
   const interrupted = p.state !== 'bought' && p.error === undefined ? `Interrupted while ${p.state}, a buy may have been sent, check the explorer${sent}` : p.error;
@@ -120,7 +126,8 @@ function cleanPay(p: any): Pay | null {
     ...(p.userOperation !== undefined ? { userOperation: p.userOperation } : {}),
     ...(p.confirmed !== undefined ? { confirmed: p.confirmed } : {}), ...(typeof p.gas === 'string' && /^\d+$/.test(p.gas) ? { gas: p.gas } : {}), // display only
     ...(p.wallet === 'circle' ? { wallet: 'circle' as const } : {}), ...(p.chain === 'base' ? { chain: 'base' as const } : {}),
-    ...(pricedOf(p.pricedAt) ?? {}), ...(interrupted !== undefined ? { error: interrupted } : {}) };
+    ...(pricedOf(p.pricedAt) ?? {}), ...(chainlinkOf(p.chainlink) ?? {}), ...(f ? { alwaysFind: { company: f.company, instead: f.instead } } : {}),
+    ...(interrupted !== undefined ? { error: interrupted } : {}) };
 }
 
 // Display only, so a bad price drops the field, not the record.
@@ -128,6 +135,11 @@ function pricedOf(v: any): { pricedAt: PricedAt } | null {
   if (!v || typeof v !== 'object' || typeof v.feed !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(v.feed) || typeof v.price !== 'string'
     || !/^\d+(\.\d+)?$/.test(v.price) || !Number.isInteger(v.publishTime)) return null;
   return { pricedAt: { feed: v.feed, price: v.price, publishTime: v.publishTime } };
+}
+function chainlinkOf(v: any): { chainlink: ChainlinkPrice } | null {
+  if (!v || typeof v !== 'object' || typeof v.feed !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(v.feed) || !['market', '24/7', 'other'].includes(v.session)
+    || typeof v.price !== 'string' || !/^\d+(\.\d+)?$/.test(v.price) || !Number.isInteger(v.updatedAt)) return null;
+  return { chainlink: { feed: v.feed, session: v.session, price: v.price, updatedAt: v.updatedAt } };
 }
 
 // A missing file is an empty log. A corrupt one is also empty, but says so in `problem`.

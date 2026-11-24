@@ -35,7 +35,8 @@ export function ring(entry: Entry | undefined, asked: string): Ring {
     return { state: 'failed', text: asked, reason, retry };
   }
   const last = steps[steps.length - 1]!;
-  return { state: last.key === 'buy' && last.state === 'done' ? 'done' : 'ended', text: last.title };
+  const done = last.key === 'buy' && last.state === 'done';
+  return { state: done ? 'done' : 'ended', text: done && 'pay' in entry && entry.pay?.alwaysFind ? `${last.title} · Always find` : last.title };
 }
 
 function orderRing(entry: Extract<Entry, { order: unknown }>, asked: string): Ring {
@@ -45,10 +46,10 @@ function orderRing(entry: Extract<Entry, { order: unknown }>, asked: string): Ri
   const ordered = `Ordered ${order.title}`;
   if (!invest && !pay) return { state: 'done', text: ordered }; // an older entry, saved before orders invested
   if (pay?.error?.startsWith('Nothing bought')) return { state: 'ended', text: `${ordered} · nothing invested` };
-  const company = invest?.company ?? 'the company';
+  const company = pay?.alwaysFind?.company ?? invest?.company ?? 'the company';
   if (pay?.error !== undefined) return { state: 'failed', text: ordered, reason: `Investing in ${company} failed: ${pay.error}`, retry: 'buy' };
   if (pay?.state === 'bought') return pay.confirmed === false
     ? { state: 'failed', text: ordered, reason: `Investing in ${company} failed on ${pay.userOperation ? 'Sepolia' : 'Arc testnet'}`, retry: 'buy' }
-    : { state: 'done', text: `${ordered} · invested ${pay.value !== undefined ? `${shown(pay.value)} ` : ''}in ${company}` };
+    : { state: 'done', text: `${ordered} · invested ${pay.value !== undefined ? `${shown(pay.value)} ` : ''}in ${company}${pay.alwaysFind ? ' · Always find' : ''}` };
   return { state: 'running', text: asked };
 }
