@@ -1,24 +1,7 @@
-// Buying on Base from the Pyth seller (contracts/src/PythIndexSeller.sol): the same signed order as on Arc, plus a Pyth price update
-// the buy carries, which the seller prices the shares from. The update comes from Nest's own server (GET /pyth/latest), which holds
-// the Hermes API key; the company's feeds come from the seller itself, so they are never copied into the app.
+// Buying on Base from the Pyth seller (contracts/src/PythIndexSeller.sol), when baseChain's sellerKind is 'pyth' (the Chainlink seller replaced it):
+// the same signed order as on Arc, plus a Pyth price update the buy carries, which the seller prices the shares from. The update comes from
+// Nest's own server (GET /pyth/latest), which holds the Hermes API key; the company's feeds come from the seller itself, so they are never copied into the app.
 import { formatUnits, parseAbi, parseEventLogs, zeroHash, type Address, type Hex, type Log, type PublicClient } from 'viem';
-import type { Chain } from './pay';
-
-// turtle.config.json's optional `baseChain`: Base mainnet USDC ("USD Coin", version "2"), the Pyth seller, and `prices`, the full URL
-// of the lookup host's /pyth/latest (or /arc/pyth/latest). Absent until the seller is deployed on Base.
-export type BaseChain = Chain & { sellerKind: 'pyth'; prices: string };
-const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-
-// The block as the config holds it, or undefined. A block for another chain or seller kind would sign for one and read another, so it throws.
-export function baseChainOf(raw: unknown): BaseChain | undefined {
-  if (raw === undefined) return undefined;
-  const b = raw as Partial<BaseChain> | null;
-  if (b?.chainId !== 8453 || b.sellerKind !== 'pyth' || typeof b.prices !== 'string' || !b.prices.startsWith('https://')
-    || typeof b.token !== 'string' || !ADDRESS.test(b.token) || typeof b.seller !== 'string' || !ADDRESS.test(b.seller) || typeof b.tokenName !== 'string'
-    || typeof b.tokenVersion !== 'string')
-    throw new Error("turtle.config.json's baseChain must be Base mainnet (8453), sellerKind 'pyth', token and seller addresses, the token's name and version, and an https prices URL");
-  return b as BaseChain;
-}
 
 const abi = parseAbi(['function listings(uint16 company) view returns (bytes32 marketFeed, bytes32 alwaysOnFeed, string name, string symbol)',
   'event PricedAt(bytes32 indexed orderId, bytes32 feed, int64 price, int32 expo, uint256 publishTime)']);

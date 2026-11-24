@@ -1,26 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { encodeAbiParameters, encodeEventTopics, parseAbi, zeroHash, type Hex, type Log } from 'viem';
-import { baseChainOf, listingFeeds, priceUpdate, pricedAt } from '../../mobile/lib/pyth.js';
+import { listingFeeds, priceUpdate, pricedAt } from '../../mobile/lib/pyth.js';
 
 const MARKET: Hex = `0x${'ab'.repeat(32)}`, ALL_DAY: Hex = `0x${'cd'.repeat(32)}`;
 const SELLER = '0x00000000000000000000000000000000000b45e5';
 const ORDER: Hex = `0x${'0f'.repeat(32)}`;
 const BASE = { chainId: 8453, token: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', tokenName: 'USD Coin', tokenVersion: '2', seller: SELLER,
   sellerKind: 'pyth', prices: 'https://lookup.example/arc/pyth/latest' };
-
-describe('baseChainOf: the optional Base block in turtle.config.json', () => {
-  it('is absent until the Base seller is deployed, and the block itself once it is', () => {
-    expect(baseChainOf(undefined)).toBeUndefined();
-    expect(baseChainOf(BASE)).toEqual(BASE);
-  });
-  it('refuses a block that would sign for one chain or seller and read another', () => {
-    expect(() => baseChainOf({ ...BASE, chainId: 84532 })).toThrow('baseChain');
-    expect(() => baseChainOf({ ...BASE, sellerKind: 'index' })).toThrow('baseChain');
-    expect(() => baseChainOf({ ...BASE, prices: 'http://lookup.example/pyth/latest' })).toThrow('baseChain');
-    expect(() => baseChainOf({ ...BASE, seller: 'not an address' })).toThrow('baseChain');
-    expect(() => baseChainOf({ ...BASE, tokenVersion: undefined })).toThrow('baseChain'); // Base USDC refuses a version "1" signature
-  });
-});
 
 describe("listingFeeds: a company's Pyth feeds, read from the seller", () => {
   const client = (listing: readonly [Hex, Hex, string, string]) => {

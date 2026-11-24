@@ -32,7 +32,7 @@ export function EntrySheet({ item, onClose }: { item: Item; onClose(): void }) {
 // Buys and x402 payments since the move to Arc are on Arc's explorer; a Sepolia buy (a UserOperation) and an order paid on Sepolia are on Etherscan.
 // shortcut: a lookup records no network, so a lookup paid on Sepolia before the move links to Arc's explorer too; record it if those links matter.
 const onArc = (key: string, pay?: Pay, order?: Order) => (key === 'buy' || key === 'invested' ? !pay?.userOperation : !order || orderChain(order) === 'Arc testnet');
-// A buy on Base (the Pyth seller) is on Basescan.
+// A buy on Base (the Base seller) is on Basescan.
 const link = (key: string, transaction: string, pay?: Pay, order?: Order) =>
   (key === 'buy' || key === 'invested') && pay?.chain === 'base' ? baseTxUrl(transaction) : txUrl(transaction, onArc(key, pay, order));
 

@@ -6,7 +6,7 @@ import { Button, Card, LimitRow, LockableScroll, Mark, Panel, Pill, ProgressBar,
 import { color, radius, type } from '../ui/theme';
 import { SMALLEST_BUY, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
 import type { TestFunds } from '../lib/faucet';
-import { AddFunds, BuyOnBase, ReaderPicker, StrategyPicker, type BaseSwitch } from './Agent';
+import { AddFunds, AlwaysFind, BuyOnBase, ReaderPicker, StrategyPicker, type Switch } from './Agent';
 import { Activate, CircleLogin, type useCircleWallet } from './CircleWallet';
 import { short } from './Agent';
 
@@ -14,8 +14,9 @@ const WELCOME = [['Your AI', 'A local AI model running on this phone'], ['Your w
   ['Your data', 'Private to you: the models and your activity stay on this phone']] as const;
 const STEPS = 7;
 
-export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, circle, strategies, setShare, setLimit, setPick, setReceipts, buyOnBase, openShortcuts, trySample, finish, addTestFunds }: {
-  buyOnBase?: BaseSwitch; // undefined until a Base seller is configured
+export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabled, download, circle, strategies, setShare, setLimit, setPick, setReceipts, buyOnBase, alwaysFind, openShortcuts, trySample, finish, addTestFunds }: {
+  buyOnBase?: Switch; // undefined until a Base seller is configured
+  alwaysFind: Switch;
   circle: ReturnType<typeof useCircleWallet>; // the Circle Agent Wallet, logged in at the wallet step
   step: number; setStep(step: number): void; models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean;
   download: { fraction: number | null; loaded: boolean; error: string | null; start(): void; retry(): void };
@@ -121,6 +122,7 @@ export function Setup({ step, setStep, models, modelChoice, choose, choiceDisabl
     <Page key="pick">
       <Heading title="What should it buy?">The company you paid is the default. The others change what each purchase invests in.</Heading>
       <StrategyPicker pick={strategies.pick} setPick={setPick} />
+      <AlwaysFind {...alwaysFind} />
       <View style={s.grow} />
       <Button title="Continue" onPress={() => go(6)} />
     </Page>,

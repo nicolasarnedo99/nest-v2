@@ -19,11 +19,11 @@ import adapterAsset from './assets/turtle-adapter.gguf';
 import brandsEmbAsset from './assets/brands.emb';
 import config from './turtle.config.json';
 import { File, Paths } from 'expo-file-system';
-import { checkOrder } from './lib/pay';
+import { baseChainOf, checkOrder } from './lib/pay';
 import { buildOrder, buyCall, onSeller, shortfall } from './lib/order';
 import { brandIndex, explain, placeMerchant, type BrandIndex, type BrandTable } from './lib/merchant';
 import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget';
-import { parseLog, receivedEntry, record, unsettledBuy, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
+import { parseLog, receivedEntry, record, unsettledBuy, type AlwaysFind, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
 import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, type Requirement } from './lib/x402';
 import { CircleWalletCard, agents, useCircleWallet } from './screens/CircleWallet';
 import { paidDiscovery } from './lib/agentres';
@@ -63,7 +63,9 @@ import { reading, track, type MemoryLog } from './lib/memory';
 import { Chat, EXPIRED, type Ordered, type ShopAgent, type Voice } from './screens/Chat';
 import { readReceiptRemote, lookupOrigin } from './lib/ocr-remote'; // receipt OCR
 import { faucetUrl, requestTestFunds } from './lib/faucet'; // one-tap test funds
-import { baseChainOf, listingFeeds, priceUpdate, pricedAt } from './lib/pyth';
+import { listingFeeds, priceUpdate, pricedAt } from './lib/pyth';
+import { baseListing, chainlinkPrice } from './lib/chainlink';
+import { biggestHolding } from './lib/holdings';
 
 // Each pay step leaves its mark, so a result reads: decided, signed on this phone, bought.
 type Payment = Pay;
@@ -98,9 +100,9 @@ const SDK_MODELS = { QWEN3_5_2B_MULTIMODAL_Q4_K_M, QWEN3_5_0_8B_MULTIMODAL_Q4_K_
 // Read-only on Arc testnet: the wallet balance (portfolio and settings), the base fee before a buy and its receipt after.
 // Each of those reads is tried once more when Arc answers -32014 (retryBusy).
 const arcClient = createPublicClient({ chain: arcTestnet, transport: http('https://rpc.testnet.arc.io', { timeout: 10_000 }) });
-// Stock buys on Base mainnet (real USDC) from the Pyth seller, behind the buyOnBase setting; undefined until the seller is deployed there.
+// Stock buys on Base mainnet (real USDC) from the Base seller, behind the buyOnBase setting; undefined until the seller is deployed there.
 const BASE = baseChainOf((config as { baseChain?: unknown }).baseChain);
-// Read-only on Base: the wallet's USDC and the company's Pyth feeds before a buy, its PricedAt after.
+// Read-only on Base: the wallet's USDC and the company's listing before a buy, its PricedAt after.
 const baseClient = createPublicClient({ chain: baseMainnet, transport: http('https://mainnet.base.org', { timeout: 10_000 }) });
 // Read-only on Sepolia: the lookup's ERC-8004 agent (endpoint and payTo) before each lookup; the registry stays there.
 // The agents register v1's URLs; Nest v2 calls the same host under /arc (arcEndpoint), where it pays USDC on Arc.
@@ -172,14 +174,15 @@ export default function App() {
     const next: Strategies = receipts === 'own' ? rest : { ...rest, receipts };
     strategiesNow.current = next; setStrategies(next); save(modelChoice, next);
   };
-  // Off is stored as no field, so a file from before Base reads as off.
-  const setBuyOnBase = (on: boolean) => {
-    const { buyOnBase: _old, ...rest } = strategiesNow.current;
-    const next: Strategies = on ? { ...rest, buyOnBase: true } : rest;
+  // Off is stored as no field, so a file from before Base or Always find reads as off.
+  const setFlag = (key: 'buyOnBase' | 'alwaysFind') => (on: boolean) => {
+    const { [key]: _old, ...rest } = strategiesNow.current;
+    const next: Strategies = on ? { ...rest, [key]: true } : rest;
     strategiesNow.current = next; setStrategies(next); save(modelChoice, next);
   };
-  // The Settings and Setup switch, shown only once the config names a Base seller.
-  const baseSwitch = BASE ? { on: strategies.buyOnBase === true, set: setBuyOnBase } : undefined;
+  // The Settings and Setup switches; buying on Base shows only once the config names a Base seller.
+  const baseSwitch = BASE ? { on: strategies.buyOnBase === true, set: setFlag('buyOnBase') } : undefined;
+  const findSwitch = { on: strategies.alwaysFind === true, set: setFlag('alwaysFind') };
   // The agent's budget for orders and lookups, read when each one is counted, so a change in Settings applies to the next.
   const agentBudgetNow = () => ({ store: agentStore, cap: agentBudget(strategiesNow.current) });
   const circle = useCircleWallet(); // the Circle Agent Wallet (testnet), when logged in from Setup or Settings
@@ -312,13 +315,15 @@ export default function App() {
   // One attempt, never retried: any step that fails becomes the result's error line.
   // The buy counts toward today's total before signing, and is given back only if
   // it failed before it was handed to the network.
-  // With buyOnBase on (and a Base seller configured), the same buy goes to the Pyth seller on Base mainnet in real USDC, from the
-  // Base session, carrying a Pyth price update; otherwise it is today's Arc testnet buy.
-  const pay = async (id: number, company: string, eventId: string, amount: bigint) => {
+  // With buyOnBase on (and a Base seller configured), the same buy goes to the Base seller on Base mainnet in real USDC, from the
+  // Base session: the Chainlink seller buys only a company it lists (the Pyth one carries a price update). Otherwise it is today's Arc testnet buy.
+  // `company` is what to buy, or why the entry found nothing ("Nothing bought: …"). With Always find on, that, or a company the Base seller
+  // does not list, buys the biggest holding on this chain instead; `found` is that choice, passed again when a failed buy is tried again.
+  const pay = async (id: number, company: string | { error: string }, eventId: string, amount: bigint, found?: AlwaysFind) => {
     const value = formatMicro(amount);
     const base = strategiesNow.current.buyOnBase === true ? BASE : undefined;
-    const where = base ? { chain: 'base' as const } : {};
-    setPay(id, { state: 'signing', value, ...where });
+    const where = () => ({ ...(base ? { chain: 'base' as const } : {}), ...(found ? { alwaysFind: found } : {}) });
+    setPay(id, { state: 'signing', value, ...where() });
     let spent: ReturnType<typeof spend> | undefined;
     try {
       const session = base ? circle.now.current?.base ?? null : arcSession();
@@ -329,9 +334,22 @@ export default function App() {
       const buyer = session.address;
       const nowSeconds = Math.floor(Date.now() / 1000);
       // The company id on the configured seller: the index seller's position in brands.json's companies, or the stock seller's (see scripts/stocks.mjs).
-      // The Base seller lists the same ids (contracts/pyth-companies.json).
-      const index = config.stocks.indexOf(company);
-      if (index < 0) throw new Error(`${company} is not listed on the seller`);
+      // The Base seller lists the same ids.
+      const idOf = (name: string) => { const index = config.stocks.indexOf(name); if (index < 0) throw new Error(`${name} is not listed on the seller`); return index; };
+      // On the Chainlink seller a company is buyable only when listed; its feeds then tell which one priced the buy. Read before signing.
+      const listed = async (name: string) => (base?.sellerKind === 'chainlink' ? baseListing(baseClient, base.seller, idOf(name), name) : null);
+      let listing = typeof company === 'string' ? await listed(company) : company;
+      if (listing && 'error' in listing) {
+        if (!strategiesNow.current.alwaysFind || found) throw new Error(listing.error);
+        const biggest = biggestHolding(parseLog(logFile.exists ? logFile.textSync() : null).entries, base ? 'base' : 'arc');
+        if (!biggest) throw new Error('Nothing bought: no holdings yet for Always find');
+        found = { company: biggest, instead: listing.error.replace(/^Nothing bought: /, '') };
+        setPay(id, { state: 'signing', value, ...where() });
+        listing = await listed(biggest);
+        if (listing && 'error' in listing) throw new Error(listing.error);
+      }
+      const buying = found?.company ?? (company as string); // a company that was only a reason threw above, or became Always find's
+      const index = idOf(buying);
       const { order, typed } = buildOrder({ chain, buyer, company: index, eventId, value: amount, nowSeconds });
       checkOrder(typed, { buyer, value: amount, chain, nowSeconds });
       // Read before anything is counted or signed, so an unreachable chain fails the buy cleanly.
@@ -339,21 +357,22 @@ export default function App() {
       const balance = base ? await baseClient.readContract(read) : await retryBusy(() => arcClient.readContract(read));
       const short = base ? shortfall(balance, amount, 'Send USDC on Base to the Base wallet') : shortfall(balance, amount);
       if (short) throw new Error(short);
-      // The company's Pyth feeds, from the seller: one it does not list buys nothing.
-      const feeds = base ? await listingFeeds(baseClient, base.seller, index, company) : undefined;
+      // On the Pyth seller, the company's Pyth feeds: one it does not list buys nothing.
+      const feeds = base?.sellerKind === 'pyth' ? await listingFeeds(baseClient, base.seller, index, buying) : undefined;
       spent = spend(budget, amount);
       const signature = await agent.signTypedData({ domain: typed.domain, types: typed.types, primaryType: typed.primaryType, message: typed.message });
       if (typeof signature !== 'string') throw new Error('The wallet returned no signature');
       // Fetched last: the seller refuses a price older than its maxAge when the buy lands.
-      const updates = base && feeds ? await priceUpdate(base.prices, feeds) : undefined;
-      setPay(id, { state: 'sending', value, ...where });
+      const updates = base?.sellerKind === 'pyth' && feeds ? await priceUpdate(base.prices, feeds) : undefined;
+      setPay(id, { state: 'sending', value, ...where() });
       spent.submit();
       // Circle's bundler sends the buy, sponsors its gas and says when it is final.
       const { hash: transaction } = await agent.call(buyCall(chain, order, signature as `0x${string}`, updates));
       // The buy landed either way; a receipt that cannot be read only leaves the price unshown.
-      const priced = base ? await baseClient.waitForTransactionReceipt({ hash: transaction, timeout: 30_000 })
-        .then(receipt => pricedAt(receipt.logs, base.seller, order.orderId), () => null) : null;
-      setPay(id, { state: 'bought', value, transaction, confirmed: true, wallet: 'circle', ...where, ...(priced ? { pricedAt: priced } : {}) });
+      const logs = base ? await baseClient.waitForTransactionReceipt({ hash: transaction, timeout: 30_000 }).then(receipt => receipt.logs, () => null) : null;
+      const pyth = logs && base?.sellerKind === 'pyth' ? pricedAt(logs, base.seller, order.orderId) : null;
+      const chainlink = logs && base && listing ? chainlinkPrice(logs, base.seller, order.orderId, listing) : null;
+      setPay(id, { state: 'bought', value, transaction, confirmed: true, wallet: 'circle', ...where(), ...(pyth ? { pricedAt: pyth } : {}), ...(chainlink ? { chainlink } : {}) });
     } catch (error) {
       spent?.release();
       setPay(id, { state: 'signing', ...lastPay.current.get(id), error: error instanceof Error ? error.message : String(error) });
@@ -431,16 +450,15 @@ export default function App() {
         explanation: explain(placement), placement: placement.step, seconds: (Date.now() - started) / 1000, model: MATCHER };
       setResults(list => [{ id, ...entry }, ...list]);
       keep(id, entry);
-      // One buy per entry, from the placement or the lookup's listed parent, so they share an event id.
+      // One buy per entry, from the placement or the lookup's listed parent, so they share an event id. `company` is what to buy, or why
+      // nothing can be ("Nothing bought: …"), which Always find (in pay) may still turn into a buy; never with no amount to invest.
       const invest = amountFor(strategiesNow.current, amount ?? '');
-      const buy = async (company: string) => {
-        if (invest === null) setPay(id, { state: 'signing', error: 'Nothing bought: no amount to invest (unreadable or missing amount, or investing is set to 0%)' });
+      const buy = async (company: string | { error: string }) => {
+        if (typeof company !== 'string' && (invest === null || !strategiesNow.current.alwaysFind)) setPay(id, { state: 'signing', error: company.error });
+        else if (invest === null) setPay(id, { state: 'signing', error: 'Nothing bought: no amount to invest (unreadable or missing amount, or investing is set to 0%)' });
         else await pay(id, company, `phone-${started}-${id}`, invest);
       };
-      if (target) {
-        if ('error' in target) setPay(id, { state: 'signing', error: target.error });
-        else await buy(target.name);
-      }
+      if (target) await buy('error' in target ? target : target.name);
       // Nothing is paid to look up text that is not a merchant.
       else if (placement.step === 'instruction') setLookup(id, { state: 'paying', error: 'Not looked up: the line is an instruction, not a merchant' });
       else if (invest === null) setLookup(id, { state: 'paying', error: 'Not looked up: nothing to invest (investing is set to 0% or no readable amount)' });
@@ -470,15 +488,15 @@ export default function App() {
           const parent = result.listedParent && result.ticker ? onSeller({ ticker: result.ticker, name: result.listedParent }, config) : null;
           setLookup(id, { state: 'done', operator: result.operator, listedParent: parent && 'name' in parent ? parent.name : result.listedParent, fee: formatMicro(fee),
             ...(transaction ? { transaction } : {}), agent: config.lookup.agentId, source: result.source, wallet: 'circle' });
-          if (parent) {
-            if ('error' in parent) setPay(id, { state: 'signing', error: parent.error });
-            else await buy(parent.name);
-          } else {
+          if (parent) await buy('error' in parent ? parent : parent.name);
+          else {
             // No listed owner: invest in the listed leader of the merchant's category, matched on the phone.
-            let pick: CategoryPick | null = null, why = 'no category was a clear match';
-            try { pick = await matchCategory(name, result); } catch (error) { why = `the category check failed: ${error instanceof Error ? error.message : String(error)}`; }
+            let pick: CategoryPick | null = null, failed: string | null = null;
+            try { pick = await matchCategory(name, result); } catch (error) { failed = `the category check failed: ${error instanceof Error ? error.message : String(error)}`; }
             if (pick) { setCategory(id, pick); await buy(pick.leader); }
-            else setPay(id, { state: 'signing', error: `Nothing bought: not a listed company, and ${why}` });
+            // A failed check is an error, not a missing company, so Always find never covers it.
+            else if (failed) setPay(id, { state: 'signing', error: `Nothing bought: not a listed company, and ${failed}` });
+            else await buy({ error: 'Nothing bought: not a listed company, and no category was a clear match' });
           }
         }
       }
@@ -553,14 +571,14 @@ export default function App() {
     const found = results.find(item => item.at === at);
     // Only an entry from this launch: its event id has the entry id in it, and ids are given again at each launch.
     if (!found || !kept.current.has(found.id) || busyRef.current || !('pay' in found) || !found.pay?.value) return false;
-    const { id } = found, entry = kept.current.get(id)!;
-    const company = 'order' in entry ? entry.invest?.company : 'company' in entry ? investedIn(entry)[0] : null;
+    const { id } = found, entry = kept.current.get(id)!, { alwaysFind } = found.pay;
+    const company = alwaysFind?.company ?? ('order' in entry ? entry.invest?.company : 'company' in entry ? investedIn(entry)[0] : null);
     let value: bigint;
     try { value = parseAmount(found.pay.value); } catch { return false; }
     if (!company) return false;
     busyRef.current = true;
     setBusy(true);
-    void pay(id, company, 'order' in entry ? `phone-order-${at}-${id}` : `phone-${at}-${id}`, value).finally(() => { busyRef.current = false; setBusy(false); });
+    void pay(id, company, 'order' in entry ? `phone-order-${at}-${id}` : `phone-${at}-${id}`, value, alwaysFind).finally(() => { busyRef.current = false; setBusy(false); });
     return true;
   };
 
@@ -841,7 +859,7 @@ export default function App() {
       {!onboarded ? <Setup step={step} setStep={setStep} models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
         download={{ fraction: progress, loaded: ready, error: loadError, start: () => setLoadRequest(n => n + 1), retry: () => setLoadRequest(n => n + 1) }}
         circle={circle}
-        strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} buyOnBase={baseSwitch} openShortcuts={() => Linking.openURL('shortcuts://')} trySample={trySample} finish={finish} addTestFunds={addTestFunds} /> : <>
+        strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} buyOnBase={baseSwitch} alwaysFind={findSwitch} openShortcuts={() => Linking.openURL('shortcuts://')} trySample={trySample} finish={finish} addTestFunds={addTestFunds} /> : <>
       <Pages onDragStart={() => { setSwiping(true); setTimeout(() => setSwiping(false), 1500); }} onPage={page => { setSwiping(false); if (page !== 1) Keyboard.dismiss(); if (page === 0) void readBalance(); moveTour({ page }); }}
         left={<Page title="Portfolio"><Portfolio entries={results} balance={balance} address={arcAddress} walletError={circle.problem} spent={spent} addTestFunds={addTestFunds} /></Page>}
         right={<Page title="Activity"><Activity items={results} logNote={logNote} onOpen={setOpenEntry} /></Page>}
@@ -855,7 +873,7 @@ export default function App() {
       {sheet === null && entry && <EntrySheet item={entry} onClose={() => setOpenEntry(null)} />}{/* from the activity page or a payment message */}
       {sheet === 'settings' && <Sheet title="Settings" onClose={closeSheet}>
         <Agent models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
-          status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} buyOnBase={baseSwitch}
+          status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} buyOnBase={baseSwitch} alwaysFind={findSwitch}
           onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={arcAddress} addTestFunds={addTestFunds}
           agentLeft={agentLeftToday} circleWallet={<CircleWalletCard {...circle} />} />
       </Sheet>}
