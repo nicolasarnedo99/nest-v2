@@ -80,7 +80,8 @@ export function CircleLogin({ network = 'arc', done }: { network?: Network; done
   const confirm = () => {
     setBusy('Logging in…'); setError(null);
     agent.login.finish(code).then(done)
-      .catch(failed => { setBusy(null); setCode(''); setError(message(failed)); });
+      // Only wrong_code means the code was refused; after an accepted code a retry picks up where it stopped (agent-wallet-mobile 0.2.1).
+      .catch(failed => { setBusy(null); if (failed?.code === 'wrong_code') setCode(''); setError(message(failed)); });
   };
   return <>
     <Text style={s.small}>{network === 'base' ? 'Mainnet is a separate Circle login: Circle emails another code. This wallet holds real USDC.'

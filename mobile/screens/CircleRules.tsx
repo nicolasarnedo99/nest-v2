@@ -32,6 +32,7 @@ export function CircleRules({ rules }: { rules: Rules }) {
   const apply = async (steps: Step[], keepForm: boolean) => {
     setSaving(true); setError(null);
     const result = await runSave(steps, rules);
+    rules.owner.end(); // the owner's token would otherwise let any code holding the wallet change the rules for ten minutes
     setDone(result); setSaving(false);
     if (result.saved || !keepForm) close();
     await load();
@@ -99,7 +100,7 @@ function OwnerCode({ rules, done, cancel }: { rules: Rules; done(): void; cancel
   // A wrong code leaves the owner's login open, so the next code can be tried.
   const confirm = () => {
     setBusy('Checking the code…'); setError(null);
-    rules.owner.finish(code).then(() => { setBusy(null); done(); }, failed => { setBusy(null); setCode(''); setError(message(failed)); });
+    rules.owner.finish(code).then(() => { setBusy(null); done(); }, failed => { setBusy(null); if (failed?.code === 'wrong_code') setCode(''); setError(message(failed)); });
   };
   return <>
     <Text style={s.small}>Only the owner can change them. Circle emails a code to the address you log in with; it is good for ten minutes.</Text>
