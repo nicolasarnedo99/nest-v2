@@ -10,6 +10,7 @@ import { createAgentWallet, keychainStorage, type Network, type Session } from '
 import { createPublicClient, http } from 'viem';
 import { arcTestnet, base as baseMainnet } from 'viem/chains';
 import { short } from './Agent';
+import { CircleRules } from './CircleRules';
 
 // One agent wallet per network; Circle keeps mainnet apart, so Base is a second login.
 const storage = keychainStorage(Keychain);
@@ -157,6 +158,7 @@ function BaseWallet({ wallet, refresh }: { wallet: CircleWallet; refresh(): Prom
       {!expired && <Activate network="base" address={base.address} />}
       <Text style={s.small}>{expired ? 'The Base session expired: log out, then log in again.' : error ? `Balance unavailable: ${error}`
         : balance === null ? 'Reading the balance from Circle…' : `${balance} USDC on Base, as Circle reports it`}</Text>
+      {!expired && <CircleRules rules={agents.base.limits} />}
     </> : <CircleLogin network="base" done={refresh} />}
   </>;
 }
