@@ -12,7 +12,8 @@ import { color, radius, space, type } from '../ui/theme';
 import { money } from '../lib/holdings';
 import { quoteShop, searchShop, type ShopProduct, type ShopQuote } from '../lib/shop';
 import { maxAedFor, type Intent } from '../lib/chat';
-import { bitrefillKind, isBitrefillSearch, type BitrefillItem, type BitrefillSession } from '../lib/bitrefill';
+import { bitrefillKind, type BitrefillItem, type BitrefillSession } from '../lib/bitrefill';
+import { searchSources } from '../lib/sources';
 import { bitrefillSearches, packageLabel, quoteMirror, type MirrorQuote } from '../lib/mirror';
 import type { ChatMessage as Message } from '../lib/chat-history';
 import { searchMarketplace, type Provider } from '../lib/marketplace';
@@ -134,15 +135,16 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
       if (intent.intent === 'paid') setNoting({ merchant: intent.merchant, amount: intent.amount });
       else add({ from: 'nest', text: intent.reply });
       if (intent.intent === 'search' && intent.query.trim()) {
-        // The sources at once; each failure is its own line, and the shop's answer always shows first. Bitrefill only for what it sells.
-        const fromShop = (async (): Promise<Omit<Message, 'id'>> => {
+        // The sources at once; each failure is its own line, and the shop's answer always shows first. searchSources picks them.
+        const sources = searchSources(message, intent.query);
+        const fromShop = !sources.shop ? null : (async (): Promise<Omit<Message, 'id'>> => {
           try {
             const agent = await shop();
             const products = (await searchShop(agent.endpoint, intent.query, maxAedFor(intent))).slice(0, 10);
             return products.length ? { from: 'nest', text: '', products } : { from: 'nest', text: 'Nothing in the demo shop matches that.' };
           } catch (error) { return { from: 'nest', text: `Shop unavailable: ${text(error)}. Nothing was paid.`, error: true }; }
         })();
-        const fromBitrefill = !isBitrefillSearch(message, intent.query) ? null : (async (): Promise<Omit<Message, 'id'>> => {
+        const fromBitrefill = !sources.bitrefill ? null : (async (): Promise<Omit<Message, 'id'>> => {
           if (!bitrefill) return { from: 'nest', text: NOT_REGISTERED };
           try {
             const session = bitrefill();
@@ -157,7 +159,7 @@ export function Chat({ model, loadHistory, saveHistory, ask, voice, hear, shop, 
         for (const message of await Promise.all([fromShop, fromBitrefill, fromMarketplace].filter(found => found !== null))) add(message);
         // A restaurant search: the one marketplace service Nest can pay, offered behind its own Pay tap.
         // The user's own words count too: the model may keep only the place ("West Village") as the query.
-        if (dine && (isRestaurantSearch(intent.query) || isRestaurantSearch(message))) add({ from: 'nest', text: '', dining: { search: message } }); // the user's words keep "in the West Village"
+        if (dine && sources.dining) add({ from: 'nest', text: '', dining: { search: message } }); // the user's words keep "in the West Village"
       }
     } catch (error) { add({ from: 'nest', text: `The model failed: ${text(error)}`, error: true }); }
     finally { setThinking(false); }
