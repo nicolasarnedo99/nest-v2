@@ -7,7 +7,7 @@
 // OCR_UPSTREAM and OCR_TOKEN (receipt OCR: the Mac's reader over Tailscale, and its token; POST /ocr answers 503 without them),
 // CIRCLE_API_KEY (Nest v2: when set, the same lookup, shop and mirror also run under /arc, paid in USDC on Arc testnet and settled
 // by Circle's x402 facilitator; v1's routes are unchanged),
-// PYTH_API_KEY (Pyth Hermes; GET /pyth/latest, and /arc/pyth/latest, answer 503 without it),
+// PYTH_API_KEY (Pyth Hermes for GET /pyth/latest; not read while Pyth prices are off, see pythKey),
 // TURTLE_RPC (Sepolia, defaults to publicnode), LOOKUP_PORT (default 4180). Listens on 127.0.0.1 only;
 // Tailscale Funnel publishes it.
 import { createHash, randomBytes } from 'node:crypto';
@@ -51,7 +51,8 @@ const app = express();
 app.disable('x-powered-by');
 const crossmintKey = process.env.CROSSMINT_SERVER_KEY;
 const prices = () => crossmintKey ? new CrossmintPriceSource({ key: crossmintKey }) : new RecordedPriceSource();
-const pythKey = process.env.PYTH_API_KEY;
+// Pyth prices are off: the Base seller is priced by Chainlink. Set this to process.env.PYTH_API_KEY to turn /pyth/latest back on.
+const pythKey: string | undefined = undefined;
 
 // Nest v2 under /arc: USDC on Arc testnet, settled by Circle (which pays the gas); fees go to the relayer's address on Arc.
 // Its own quote secret, so a quote made for one chain can never be paid on the other.
