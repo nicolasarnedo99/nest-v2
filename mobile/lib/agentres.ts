@@ -22,10 +22,14 @@ export const isRestaurantSearch = (search: string) => words(search).some(w => FO
 // "… in the West Village" names a place, and then the place is the whole query, as in the API's own example ("italian west village").
 // The neighborhood filter alone found nothing (23 Nov), and the rest of a request ("reservation four people") matches nothing either.
 const MEALS = new Set(['dinner', 'lunch', 'brunch', 'breakfast', 'eat', 'eating', 'food', 'reservation', 'reservations']);
+// A cuisine named before the place stays with it ("sushi … in New York" → "sushi new york"); other words before a place are dropped.
+const CUISINE = /^(sushi|pizza|tapas|steakhouse|trattoria|bistro|italian|french|japanese|chinese|thai|indian|mexican|korean|vietnamese|american|mediterranean|greek|spanish|seafood|vegan|vegetarian|ramen|burgers?|bbq|barbecue|bakery|cafe|coffee|deli|dumplings?|noodles?|tacos?|lebanese|turkish|peruvian|ethiopian)$/;
 export function discoveryUrl(search: string): URL {
   const url = new URL(URL_BASE);
-  const place = /\b(?:in|near|around)\s+(?:the\s+)?([\p{L}\s'-]+?)\s*[.!?]*$/iu.exec(search.trim())?.[1];
-  const query = place ? words(place).join(' ') : words(search).filter(w => !FILLER.has(w) && !MEALS.has(w)).join(' ');
+  const found = /\b(?:in|near|around)\s+(?:the\s+)?([\p{L}\s'-]+?)\s*[.!?]*$/iu.exec(search.trim());
+  const place = found?.[1];
+  const query = place ? [...words(search.slice(0, found!.index)).filter(w => CUISINE.test(w)), ...words(place)].join(' ')
+    : words(search).filter(w => !FILLER.has(w) && !MEALS.has(w)).join(' ');
   if (query) url.searchParams.set('query', query);
   url.searchParams.set('fields', 'full');
   url.searchParams.set('limit', '10');

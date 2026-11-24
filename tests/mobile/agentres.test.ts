@@ -32,6 +32,10 @@ describe('Agentic Reservations: the one marketplace service Nest pays, in real U
     expect(discoveryUrl('Find me a dinner reservation for four people in the West Village.').searchParams.get('query')).toBe('west village');
     expect(discoveryUrl('Finding me to restaurant in the West Village.').searchParams.get('query')).toBe('west village'); // Whisper's mishearing
     expect(discoveryUrl('italian food').searchParams.get('query')).toBe('italian'); // no place: the words are the search
+    // A cuisine named before the place stays with it, as in the API's example: on 24 Nov "sushi … in New York" sent only
+    // "new york" and the catalog's first ten New York restaurants came back in alphabetical order.
+    expect(discoveryUrl('Find me sushi for dinner in New York').searchParams.get('query')).toBe('sushi new york');
+    expect(discoveryUrl('Find me an Italian place in the West Village').searchParams.get('query')).toBe('italian west village');
     expect(discoveryUrl('a restaurant').searchParams.has('query')).toBe(false); // nothing left to narrow by
   });
 
