@@ -109,6 +109,12 @@ describe('paySteps: the invest after an order', () => {
     expect(invest(shop(), owner, pay).text).toBe('Invested 1.00 in Amazon (owner of Amazon.ae), a tokenised demo index share · Pyth: 250 USD a share at 14:30:00 UTC');
   });
 
+  it('says what an order\'s invest on Base bought: the stock trading at Chainlink\'s price, and how much', () => {
+    const pay = { state: 'bought', value: '1', transaction: BUY, confirmed: true, chain: 'base',
+      chainlink: { feed: `0x${'aa'.repeat(20)}`, session: 'market', price: '250', updatedAt: 1795530600, shares: '0.004', ticker: 'AMZN' } } as Pay;
+    expect(invest(shop(), owner, pay).text).toBe('Invested 1.00 in Amazon (owner of Amazon.ae): AMZN trading at 250.00 USD · bought 0.004 AMZN, a tokenised demo index share');
+  });
+
   it('says an invest on Base priced by Chainlink names the price and which feed', () => {
     const pay = { state: 'bought', value: '1', transaction: BUY, confirmed: true, chain: 'base',
       chainlink: { feed: `0x${'aa'.repeat(20)}`, session: '24/7', price: '250', updatedAt: 1795530600 } } as Pay;
@@ -242,6 +248,15 @@ describe('timeline: the entry sheet story, one headline and one muted detail per
       transaction: TX });
     expect(t({ company: 'Apple', pay: onBase }).at(-1)!.detail).toBe('Base mainnet, real USDC · price not read back · Circle Agent Wallet, approved on this phone');
     expect(t({ company: 'Apple', pay: { ...onBase, confirmed: false } }).at(-1)!.title).toBe('The buy failed on Base');
+  });
+
+  it('says what a buy on Base was: the stock trading at Chainlink\'s price, and how much of it was bought for how much USDC', () => {
+    const onBase = { ...bought, wallet: 'circle', chain: 'base' };
+    const chainlink = { feed: `0x${'aa'.repeat(20)}`, session: 'market', price: '350.49029387', updatedAt: 1795530600, shares: '0.000142657423892265', ticker: 'AAPL' };
+    expect(t({ company: 'Apple', pay: { ...onBase, chainlink } }).at(-1)).toEqual({ key: 'buy', state: 'done',
+      title: 'AAPL trading at 350.49 USD · bought 0.000143 AAPL for 4.00 USDC',
+      detail: 'A tokenised demo index share · Chainlink market price, updated 14:30:00 UTC · Base mainnet, real USDC · Circle Agent Wallet, approved on this phone',
+      transaction: TX });
   });
 
   it('says a buy on Base priced by Chainlink names the price and the feed: market, 24/7, or one not in the listing', () => {

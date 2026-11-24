@@ -138,8 +138,11 @@ function pricedOf(v: any): { pricedAt: PricedAt } | null {
 }
 function chainlinkOf(v: any): { chainlink: ChainlinkPrice } | null {
   if (!v || typeof v !== 'object' || typeof v.feed !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(v.feed) || !['market', '24/7', 'other'].includes(v.session)
-    || typeof v.price !== 'string' || !/^\d+(\.\d+)?$/.test(v.price) || !Number.isInteger(v.updatedAt)) return null;
-  return { chainlink: { feed: v.feed, session: v.session, price: v.price, updatedAt: v.updatedAt } };
+    || typeof v.price !== 'string' || !/^\d+(\.\d+)?$/.test(v.price) || !Number.isInteger(v.updatedAt)
+    || v.shares !== undefined && (typeof v.shares !== 'string' || !/^\d+(\.\d+)?$/.test(v.shares))
+    || v.ticker !== undefined && (typeof v.ticker !== 'string' || !/^[A-Z][A-Z0-9.]{0,9}$/.test(v.ticker))) return null;
+  return { chainlink: { feed: v.feed, session: v.session, price: v.price, updatedAt: v.updatedAt,
+    ...(v.shares !== undefined ? { shares: v.shares } : {}), ...(v.ticker !== undefined ? { ticker: v.ticker } : {}) } };
 }
 
 // A missing file is an empty log. A corrupt one is also empty, but says so in `problem`.

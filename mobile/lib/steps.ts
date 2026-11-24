@@ -69,7 +69,8 @@ function investStep(order: Order, { company, reason, of }: InvestTarget, pay?: P
   if (!pay) return step('active', `Investing in ${target}…`);
   if (pay.error?.startsWith('Nothing bought')) return step('skipped', pay.error);
   if (pay.error !== undefined) return step('failed', `Invest in ${target} failed: ${pay.error}`);
-  if (pay.state === 'bought') return pay.confirmed ? step('done', (pay.chain === 'base' ? [`Invested ${value}in ${target}, ${INDEX_SHARE}`, priceNote(pay)]
+  if (pay.state === 'bought') return pay.confirmed ? step('done', (pay.chain === 'base' && trade(pay) ? [`Invested ${value}in ${target}: ${trade(pay)}, ${INDEX_SHARE}`]
+      : pay.chain === 'base' ? [`Invested ${value}in ${target}, ${INDEX_SHARE}`, priceNote(pay)]
       : [`Invested ${value}in ${target}`, gasNote(pay, 'gasless buy')]).filter(Boolean).join(' · '))
     : step('failed', `Invest in ${target} failed on ${buyChain(pay)}`);
   return step('active', `Investing ${value}in ${target}…`);
@@ -78,6 +79,11 @@ function investStep(order: Order, { company, reason, of }: InvestTarget, pay?: P
 // The price a buy on Base was bought at, as the seller's PricedAt log said: Chainlink's and which feed, or Pyth's.
 const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(11, 19);
 const FEEDS = { market: 'market feed', '24/7': '24/7 feed' } as const;
+// "AAPL trading at 350.49 USD · bought 0.000143 AAPL": Chainlink's price and what the buy minted, or null on a record without them.
+const trade = ({ chainlink: c }: Pay) => c?.shares !== undefined && c.ticker
+  ? `${c.ticker} trading at ${Number(c.price).toFixed(2)} USD · bought ${parseFloat(Number(c.shares).toPrecision(3))} ${c.ticker}` : null;
+const chainlinkNote = (c: NonNullable<Pay['chainlink']>) =>
+  `Chainlink ${c.session === 'other' ? `feed ${short(c.feed)} (not in its listing)` : c.session} price, updated ${utc(c.updatedAt)} UTC`;
 const priceNote = ({ chainlink: c, pricedAt: p }: Pay) =>
   c ? `Chainlink: ${c.price} USD a share, ${c.session === 'other' ? `feed ${short(c.feed)} (not in its listing)` : FEEDS[c.session]}, updated ${utc(c.updatedAt)} UTC`
   : p ? `Pyth: ${p.price} USD a share at ${utc(p.publishTime)} UTC` : 'price not read back';
@@ -148,6 +154,8 @@ export function timeline(entry: Decided): TimelineStep[] {
     : { key: 'buy', state: 'failed', title: company ? `Buying ${company} failed` : 'The buy failed', detail: pay.error });
   else if (pay?.state === 'bought') out.push(pay.confirmed === false
     ? { key: 'buy', state: 'failed', title: buyFailed(pay), detail: `${company ?? entry.merchant} · reverted`, ...tx(pay.transaction) }
+    : pay.chain === 'base' && trade(pay) ? { key: 'buy', state: 'done', title: `${trade(pay)} for ${value} USDC`,
+      detail: [`A${INDEX_SHARE.slice(1)}`, chainlinkNote(pay.chainlink!), 'Base mainnet, real USDC', 'Circle Agent Wallet, approved on this phone'].join(' · '), ...tx(pay.transaction) }
     : pay.chain === 'base' ? { key: 'buy', state: 'done', title: `Bought ${of}, ${INDEX_SHARE}`,
       detail: ['Base mainnet, real USDC', priceNote(pay), 'Circle Agent Wallet, approved on this phone'].join(' · '), ...tx(pay.transaction) }
     : { key: 'buy', state: 'done', title: `Bought ${of}`, detail: (pay.wallet === 'circle' ? ['Circle Agent Wallet, approved on this phone', 'gas sponsored by Circle']

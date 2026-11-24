@@ -82,9 +82,9 @@ describe('parseLog: a record, never a control', () => {
   });
 
   it('keeps the Chainlink price and feed a buy on Base used, and drops a bad one', () => {
-    const priced = { feed: `0x${'aa'.repeat(20)}`, session: '24/7', price: '230.12345', updatedAt: 1795530600 };
+    const priced = { feed: `0x${'aa'.repeat(20)}`, session: '24/7', price: '230.12345', updatedAt: 1795530600, shares: '0.000142657423892265', ticker: 'AAPL' };
     const [good, ...bad] = parseLog(JSON.stringify([priced, { ...priced, feed: `0x${'ab'.repeat(32)}` }, { ...priced, session: 'night' }, { ...priced, price: '-1' },
-      { ...priced, updatedAt: 'soon' }].map((chainlink, i) => decision(i, { pay: { state: 'bought', transaction: '0x1', confirmed: true, chain: 'base', chainlink } } as never)))).entries as any[];
+      { ...priced, updatedAt: 'soon' }, { ...priced, shares: 'lots' }, { ...priced, ticker: 'aapl; drop' }].map((chainlink, i) => decision(i, { pay: { state: 'bought', transaction: '0x1', confirmed: true, chain: 'base', chainlink } } as never)))).entries as any[];
     expect(good.pay.chainlink).toEqual(priced);
     for (const entry of bad) expect(entry.pay).toEqual({ state: 'bought', transaction: '0x1', confirmed: true, chain: 'base' });
   });
