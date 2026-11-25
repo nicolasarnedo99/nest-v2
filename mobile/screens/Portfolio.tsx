@@ -32,8 +32,8 @@ const CHAIN = { base: '#0000ff', arc: '#1b3158' } as const;
 const CHAIN_ICON = { base: require('../assets/chains/base.png'), arc: require('../assets/chains/arc.png') } as const;
 
 // `base`: the Base mainnet wallet, when logged in there.
-export function Portfolio({ entries, balance, address, walletError, spent, addTestFunds, base }: {
-  entries: Entry[]; balance: Balance; address?: string | null; walletError: string | null; spent: bigint | null; addTestFunds(): Promise<TestFunds>;
+export function Portfolio({ entries, balance, address, walletError, addTestFunds, base }: {
+  entries: Entry[]; balance: Balance; address?: string | null; walletError: string | null; addTestFunds(): Promise<TestFunds>;
   base?: { address: string; balance: Balance };
 }) {
   const { total, slices } = portfolio(entries, base ? 'all' : 'arc');
@@ -102,7 +102,7 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
               {base && <WalletRow chain="base" name="Base mainnet" address={base.address} balance={base.balance} last />}
             </>}
       </Card>
-      <Text style={s.foot}>{spent === null ? 'Spent today unavailable' : `Spent today ${money(spent)}`} · Circle Agent Wallet, key shares with Circle</Text>
+      <Text style={s.foot}>Circle Agent Wallet, key shares with Circle</Text>
     </View>
   );
 }
