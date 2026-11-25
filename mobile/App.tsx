@@ -26,6 +26,7 @@ import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget'
 import { parseLog, receivedEntry, record, unsettledBuy, type AlwaysFind, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
 import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, type Requirement } from './lib/x402';
 import { CircleWalletCard, agents, useCircleWallet } from './screens/CircleWallet';
+import { CircleRules } from './screens/CircleRules';
 import { NETWORKS } from 'agent-wallet-mobile';
 import { paidDiscovery } from './lib/agentres';
 import { orderUrl, type ShopQuote } from './lib/shop';
@@ -893,6 +894,7 @@ export default function App() {
       {sheet === 'settings' && <Sheet title="Settings" onClose={closeSheet}>
         <Agent models={MODELS} modelChoice={modelChoice} choose={choose} choiceDisabled={busy || queued > 0 || loading}
           status={status} strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} buyOnBase={baseSwitch} alwaysFind={findSwitch}
+          {...(circle.wallet?.base && Date.now() < circle.wallet.base.expiresAt ? { rules: <CircleRules rules={agents.base.limits} /> } : {})}
           onReplaySetup={() => { closeSheet(); replaySetup(); }} onClearChat={() => { clearChat(); setChatKey(k => k + 1); }} onStartOver={startOver} memory={memory} address={arcAddress} addTestFunds={addTestFunds}
           agentLeft={agentLeftToday} circleWallet={<CircleWalletCard {...circle} />} />
       </Sheet>}

@@ -1,7 +1,7 @@
 // The settings sheet, from the wheel, one box each: the model, saving and its limits, buying on Base (once configured), the investment strategy and Always find, who reads receipts,
 // where things run, and memory. The wallet's balance is on the portfolio page; its address and test funds are here too.
 import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, LimitRow, Slider, Toggle } from '../ui/kit';
 import { color, radius, space, type } from '../ui/theme';
 import { DEFAULT_MAX_DAY, PICKS, READERS, SMALLEST_BUY, agentBudget, limitText, type MODELS, type ModelId, type PickId, type ReaderId, type Strategies } from '../lib/settings';
@@ -16,15 +16,27 @@ export type Balance = { value: bigint; at: number } | { error: string; last?: { 
 export const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
 export type Switch = { on: boolean; set(on: boolean): void };
-// Settings and Setup show it only once the config names a Base seller.
+// Which wallet stock buys go through: a dropdown, shown once the config names a Base seller. Lookups stay on Arc and
+// restaurant searches on Base, where their sellers are.
+const WALLETS = [{ on: false, name: 'Arc testnet', icon: require('../assets/chains/arc.png') }, { on: true, name: 'Base mainnet', icon: require('../assets/chains/base.png') }] as const;
 export function BuyOnBase({ on, set }: Switch) {
-  return <>
-    <View style={s.line}>
-      <Text style={[s.value, s.text]}>Buy on Base mainnet (real USDC)</Text>
-      <Toggle value={on} onChange={set} label="Buy on Base mainnet (real USDC)" />
-    </View>
-    <Text style={s.small}>Stock buys then pay real USDC from the Circle wallet on Base, at Chainlink's price when each one lands, and only for companies the Base seller lists. Each buys a tokenised demo index share, not a share of the company. Off: test USDC on Arc testnet.</Text>
+  const [open, setOpen] = useState(false);
+  const row = (w: typeof WALLETS[number], mark: string) => <>
+    <Image source={w.icon} style={s.walletIcon} accessibilityIgnoresInvertColors />
+    <Text style={[s.value, s.text]}>{w.name}</Text>
+    <Text style={s.chevron}>{mark}</Text>
   </>;
+  return (
+    <View style={s.walletPick}>
+      <Text style={s.label}>Wallet</Text>
+      <View style={s.picker}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Wallet: ${WALLETS.find(w => w.on === on)!.name}. Change`} accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)} style={s.pickerRow}>{row(WALLETS.find(w => w.on === on)!, open ? '▴' : '▾')}</Pressable>
+        {open && WALLETS.filter(w => w.on !== on).map(w => (
+          <Pressable key={w.name} accessibilityRole="button" onPress={() => { set(w.on); setOpen(false); }} style={[s.pickerRow, s.pickerOption]}>{row(w, '')}</Pressable>))}
+      </View>
+    </View>
+  );
 }
 
 export function AlwaysFind({ on, set }: Switch) {
@@ -136,8 +148,9 @@ function AgentBudgetRow({ strategies, setLimit, left }: { strategies: Strategies
   </>;
 }
 
-export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, buyOnBase, alwaysFind, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds, circleWallet }: {
+export function Agent({ models, modelChoice, choose, choiceDisabled, status, strategies, setShare, setLimit, setPick, setReceipts, buyOnBase, rules, alwaysFind, onReplaySetup, onClearChat, onStartOver, memory, address, agentLeft, addTestFunds, circleWallet }: {
   buyOnBase?: Switch; // undefined until a Base seller is configured
+  rules?: ReactNode; // Circle's rules, shown under the wallet dropdown while Base mainnet is picked (Circle has rules there only)
   alwaysFind: Switch;
   models: typeof MODELS; modelChoice: ModelId; choose(id: ModelId): void; choiceDisabled: boolean; status: string; address?: string | null; agentLeft: bigint | null; addTestFunds(): Promise<TestFunds>;
   circleWallet?: ReactNode; // the Circle Agent Wallet box: login, balance, Base and Log out, under the wallet's address and test funds
@@ -166,7 +179,7 @@ export function Agent({ models, modelChoice, choose, choiceDisabled, status, str
         </View>
       </Card>
 
-      {buyOnBase && <Card><View style={[s.row, s.last]}><BuyOnBase {...buyOnBase} /></View></Card>}
+      {buyOnBase && <Card><View style={[s.row, s.last]}><BuyOnBase {...buyOnBase} />{buyOnBase.on && rules}</View></Card>}
 
       <Card>
         <View style={[s.row, s.last]}>
@@ -233,6 +246,8 @@ const s = StyleSheet.create({
   value: { fontSize: type.body, fontWeight: '600', color: color.text },
   small: { fontSize: type.tiny, color: color.muted },
   where: { flexShrink: 1, textAlign: 'right' },
+  walletPick: { alignSelf: 'stretch', gap: 6 },
+  walletIcon: { width: 22, height: 22, borderRadius: 5 },
   picker: { borderWidth: 1, borderColor: color.hairline, borderRadius: radius.button, overflow: 'hidden' },
   pickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14 },
   pickerOption: { borderTopWidth: 1, borderTopColor: color.hairline },
