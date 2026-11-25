@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { donutArcs, portfolio, shareLabel } from '../../mobile/lib/portfolio.js';
+import { chainArcs, donutArcs, portfolio, shareLabel } from '../../mobile/lib/portfolio.js';
 import type { Entry } from '../../mobile/lib/log.js';
 
 let at = 0;
@@ -66,6 +66,24 @@ describe('portfolio', () => {
     expect(portfolio(list, 'base')).toEqual({ total: 200_000n, slices: [{ company: 'Apple', invested: 150_000n, share: 75 }, { company: 'Circle Internet Group', invested: 50_000n, share: 25 }] });
     expect(portfolio(list, 'arc').slices.map(s => s.company)).toEqual(['Starbucks']);
     expect(portfolio(list).total).toBe(1_000_000n); // Arc when not said, as before
+  });
+
+  it('adds both chains into one view, and keeps how much of each company was bought on Base', () => {
+    const circle = (company: string, value: string, extra = {}) => decision({ company, pay: { state: 'bought', value, confirmed: true, transaction: '0x2', wallet: 'circle', ...extra } });
+    const list = [circle('Apple', '0.50'), circle('Apple', '0.50', { chain: 'base' }), circle('Starbucks', '1.00'), circle('Circle Internet Group', '2.00', { chain: 'base' })];
+    expect(portfolio(list, 'all')).toEqual({ total: 4_000_000n, slices: [
+      { company: 'Circle Internet Group', invested: 2_000_000n, share: 50, base: 2_000_000n },
+      { company: 'Apple', invested: 1_000_000n, share: 25, base: 500_000n },
+      { company: 'Starbucks', invested: 1_000_000n, share: 25, base: 0n }] });
+  });
+
+  it('splits each slice of the inner ring into its Base part, then its Arc part, on a smaller ring', () => {
+    const slices = [{ company: 'Apple', invested: 1_000_000n, share: 50, base: 500_000n }, { company: 'Starbucks', invested: 1_000_000n, share: 50, base: 0n }];
+    const arcs = [{ offset: 0, length: 196 }, { offset: 200, length: 196 }];
+    // Half the scale: every offset and length halves. Apple is half Base, half Arc; Starbucks is all Arc.
+    expect(chainArcs(slices, arcs, 0.5)).toEqual([
+      { base: { offset: 0, length: 49 }, arc: { offset: 49, length: 49 } },
+      { base: { offset: 100, length: 0 }, arc: { offset: 100, length: 98 } }]);
   });
 
   it('counts Circle Agent Wallet buys on Arc, which record no gas, and leaves out Base and Sepolia buys', () => {
