@@ -1,6 +1,8 @@
 // The portfolio page, a swipe right of the chat: what was invested per company from confirmed buys, as a donut and rows, then the wallet:
-// its cash, its address and where its key is.
+// its cash, its address and where its key is. With a Base wallet it shows one chain at a time, Base mainnet (real USDC) or Arc testnet,
+// and the cash on both: real and test money are never one total.
 // No market prices: amounts are what was paid in.
+import { useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card } from '../ui/kit';
@@ -20,15 +22,25 @@ const C = 2 * Math.PI * R;
 const GAP = 3; // points of white between slices, so neighbours never run together
 const MID = SIZE / 2;
 
-export function Portfolio({ entries, balance, address, walletError, spent, addTestFunds }: {
+// `base`: the Base mainnet wallet, when logged in there; `startOnBase` opens on it (buys are going to Base).
+export function Portfolio({ entries, balance, address, walletError, spent, addTestFunds, base, startOnBase }: {
   entries: Entry[]; balance: Balance; address?: string | null; walletError: string | null; spent: bigint | null; addTestFunds(): Promise<TestFunds>;
+  base?: { address: string; balance: Balance }; startOnBase?: boolean;
 }) {
-  const { total, slices } = portfolio(entries);
+  const [chosen, setChosen] = useState<'arc' | 'base'>(startOnBase ? 'base' : 'arc'); // the Base wallet is read after the first render
+  const chain = base ? chosen : 'arc';
+  const { total, slices } = portfolio(entries, chain);
   const arcs = donutArcs(slices.map(slice => slice.share), C, GAP);
   return (
     <View style={s.body}>
+      {base && <View style={s.chains} accessibilityRole="tablist">
+        {([['base', 'Base · real USDC'], ['arc', 'Arc · test USDC']] as const).map(([id, label]) => (
+          <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: chain === id }} onPress={() => setChosen(id)} style={[s.chain, chain === id && s.chainOn]}>
+            <Text style={[s.chainText, chain === id && s.chainTextOn]}>{label}</Text>
+          </Pressable>))}
+      </View>}
       {/* The ring shows from the start, empty and grey until the first buy. */}
-      <View style={s.donut} accessible accessibilityLabel={slices.length === 0 ? 'Nothing invested yet' : `Invested ${money(total)} USDC in ${slices.length} ${slices.length === 1 ? 'company' : 'companies'}`}>
+      <View style={s.donut} accessible accessibilityLabel={slices.length === 0 ? 'Nothing invested yet' : `Invested ${money(total)} USDC in ${slices.length} ${slices.length === 1 ? 'company' : 'companies'} on ${chain === 'base' ? 'Base mainnet' : 'Arc testnet'}`}>
         <Svg width={SIZE} height={SIZE}>
           {slices.length === 0 && <Circle cx={MID} cy={MID} r={R} fill="none" stroke={color.hairline} strokeWidth={STROKE} />}
           {slices.map((slice, i) => arcs[i]!.length > 0 && (
@@ -44,7 +56,7 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
         </View>
       </View>
       {slices.length === 0
-        ? <Text style={s.muted}>Every payment you make invests a share here.</Text>
+        ? <Text style={s.muted}>{chain === 'base' ? 'Nothing bought on Base yet. Turn on Buy on Base mainnet in Settings to invest real USDC.' : 'Every payment you make invests a share here.'}</Text>
         : <>
             <Card>
               {slices.map((slice, i) => (
@@ -79,12 +91,32 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
         </View>
         {address && !walletError && <View style={s.funds}><AddFunds address={address} add={addTestFunds} /></View>}
       </Card>
+      {base && <Card>
+        <View style={s.wallet}>
+          <Text style={s.muted}>Cash to invest · Base mainnet, real USDC</Text>
+          {base.balance && 'value' in base.balance ? <Text style={s.cash}>{money(base.balance.value)} <Text style={s.unit}>USDC</Text></Text> : <BalanceLine balance={base.balance} />}
+        </View>
+        <View style={[s.row, s.last]}>
+          <View style={s.text}>
+            <Text style={s.address}>{short(base.address)}</Text>
+            <Text style={s.muted}>Circle Agent Wallet on Base · send USDC on Base, never on Ethereum</Text>
+          </View>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void Share.share({ message: base.address })}>
+            <Text style={s.copy}>Copy address</Text>
+          </Pressable>
+        </View>
+      </Card>}
     </View>
   );
 }
 
 const s = StyleSheet.create({
   body: { gap: space.gap },
+  chains: { flexDirection: 'row', gap: 8, alignSelf: 'center' },
+  chain: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: color.hairline },
+  chainOn: { backgroundColor: color.primary, borderColor: color.primary },
+  chainText: { fontSize: type.small, fontWeight: '600', color: color.muted },
+  chainTextOn: { color: color.onPrimary },
   donut: { alignSelf: 'center', width: SIZE, height: SIZE },
   center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   total: { fontSize: 32, fontWeight: '800', letterSpacing: -1, color: color.text, fontVariant: ['tabular-nums'] },

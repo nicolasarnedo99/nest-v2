@@ -1,4 +1,4 @@
-// What was invested per company, from confirmed buys on Arc only (the same ones as `holdings`), for the portfolio sheet's donut.
+// What was invested per company on one chain, from confirmed buys (the same ones as `holdings`), for the portfolio sheet's donut.
 // No market prices: a slice is what was paid in. Lookup fees are not buys and never appear.
 // Which buys ran on Arc is `ranOn`'s rule: Circle Agent Wallet buys record no gas, Base buys are real money, Sepolia ones were USD₮0.
 import { holdings, ranOn } from './holdings';
@@ -8,8 +8,9 @@ export type Slice = { company: string; invested: bigint; share: number };
 export type Portfolio = { total: bigint; slices: Slice[] };
 
 // Largest first, with whole-percent shares that sum to 100 (largest remainder). A buy with no recorded amount has no size, so it is left out.
-export function portfolio(entries: Entry[]): Portfolio {
-  const held = holdings(entries.filter(e => 'pay' in e && e.pay !== undefined && ranOn(e.pay) === 'arc')).filter(h => h.invested > 0n);
+// One chain at a time: Base buys are real USDC and Arc buys test USDC, so they are never one total.
+export function portfolio(entries: Entry[], chain: 'arc' | 'base' = 'arc'): Portfolio {
+  const held = holdings(entries.filter(e => 'pay' in e && e.pay !== undefined && ranOn(e.pay) === chain)).filter(h => h.invested > 0n);
   const total = held.reduce((sum, h) => sum + h.invested, 0n);
   if (total === 0n) return { total, slices: [] };
   const parts = held.map(h => ({ h, share: Number(h.invested * 100n / total), rest: h.invested * 100n % total }));

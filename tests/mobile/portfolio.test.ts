@@ -60,6 +60,14 @@ describe('portfolio', () => {
     expect(portfolio(list).slices).toEqual([{ company: 'Apple', invested: 100_000n, share: 100 }]);
   });
 
+  it('gives each chain its own portfolio, so real USDC on Base is never added to test USDC on Arc', () => {
+    const circle = (company: string, value: string, extra = {}) => decision({ company, pay: { state: 'bought', value, confirmed: true, transaction: '0x2', wallet: 'circle', ...extra } });
+    const list = [circle('Starbucks', '1.00'), circle('Apple', '0.15', { chain: 'base' }), circle('Circle Internet Group', '0.05', { chain: 'base' })];
+    expect(portfolio(list, 'base')).toEqual({ total: 200_000n, slices: [{ company: 'Apple', invested: 150_000n, share: 75 }, { company: 'Circle Internet Group', invested: 50_000n, share: 25 }] });
+    expect(portfolio(list, 'arc').slices.map(s => s.company)).toEqual(['Starbucks']);
+    expect(portfolio(list).total).toBe(1_000_000n); // Arc when not said, as before
+  });
+
   it('counts Circle Agent Wallet buys on Arc, which record no gas, and leaves out Base and Sepolia buys', () => {
     // Since 24 Nov every buy is a Circle wallet buy with no gas recorded: the donut showed none of them.
     const circle = (company: string, value: string, extra = {}) => decision({ company, pay: { state: 'bought', value, confirmed: true, transaction: '0x2', wallet: 'circle', ...extra } });

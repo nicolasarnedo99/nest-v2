@@ -26,6 +26,7 @@ import { MAX_FEE, agentLeft, spend, spentToday, type Store } from './lib/budget'
 import { parseLog, receivedEntry, record, unsettledBuy, type AlwaysFind, type CategoryPick, type Entry, type InvestTarget, type Lookup, type Order, type Pay } from './lib/log';
 import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, type Requirement } from './lib/x402';
 import { CircleWalletCard, agents, useCircleWallet } from './screens/CircleWallet';
+import { NETWORKS } from 'agent-wallet-mobile';
 import { paidDiscovery } from './lib/agentres';
 import { orderUrl, type ShopQuote } from './lib/shop';
 import { mirrorOrderUrl, packageLabel, paidMirrorOrder, type MirrorQuote } from './lib/mirror';
@@ -106,7 +107,7 @@ const BASE = baseChainOf((config as { baseChain?: unknown }).baseChain);
 const baseClient = createPublicClient({ chain: baseMainnet, transport: http('https://mainnet.base.org', { timeout: 10_000 }) });
 // Read-only on Sepolia: the lookup's ERC-8004 agent (endpoint and payTo) before each lookup; the registry stays there.
 // The agents register v1's URLs; Nest v2 calls the same host under /arc (arcEndpoint), where it pays USDC on Arc.
-// One attempt: viem's default 3 retries would hold the tap queue for ~80 s when the RPC is down.
+// At most ~24 s when both are down: viem's default 3 retries on one endpoint would hold the tap queue for ~80 s.
 // Two endpoints, each tried twice: on 25 Nov one dropped request ended a lookup with "could not resolve agent".
 const resolveClient = createPublicClient({ chain: sepolia, transport: fallback([
   http('https://ethereum-sepolia-rpc.publicnode.com', { timeout: 6_000, retryCount: 1 }), http('https://sepolia.gateway.tenderly.co', { timeout: 6_000, retryCount: 1 })]) });
@@ -612,6 +613,17 @@ export default function App() {
   }, [arcAddress]);
   // Also on every return to the foreground, so test funds from the faucet show (and are logged) as soon as Nest is back.
   useEffect(() => { if (!busy && active) void readBalance(); }, [busy, active, readBalance]);
+  // The Base wallet's real USDC, for Portfolio: read at the same moments, when logged in on Base.
+  const baseAddress = circle.wallet?.base?.address;
+  const [baseBalance, setBaseBalance] = useState<Balance>(null);
+  useEffect(() => {
+    if (!baseAddress || busy || !active) return;
+    let stale = false;
+    baseClient.readContract({ address: NETWORKS.base.usdc, abi: erc20Abi, functionName: 'balanceOf', args: [baseAddress] }).then(
+      value => { if (!stale) setBaseBalance({ value, at: Date.now() }); },
+      error => { if (!stale) setBaseBalance(last => ({ error: (error as { shortMessage?: string }).shortMessage ?? String(error), last: last && 'value' in last ? last : last?.last })); });
+    return () => { stale = true; };
+  }, [baseAddress, busy, active]);
 
   // Whisper loads once setup is done and stays loaded with the chat, on the model's load chain so loads never overlap; it unloads on Replay setup.
   const whisperId = useRef<string | null>(null);
@@ -867,7 +879,8 @@ export default function App() {
         circle={circle}
         strategies={strategies} setShare={setShare} setLimit={setLimit} setPick={setPick} setReceipts={setReceipts} buyOnBase={baseSwitch} alwaysFind={findSwitch} openShortcuts={() => Linking.openURL('shortcuts://')} trySample={trySample} finish={finish} addTestFunds={addTestFunds} /> : <>
       <Pages onDragStart={() => { setSwiping(true); setTimeout(() => setSwiping(false), 1500); }} onPage={page => { setSwiping(false); if (page !== 1) Keyboard.dismiss(); if (page === 0) void readBalance(); moveTour({ page }); }}
-        left={<Page title="Portfolio"><Portfolio entries={results} balance={balance} address={arcAddress} walletError={circle.problem} spent={spent} addTestFunds={addTestFunds} /></Page>}
+        left={<Page title="Portfolio"><Portfolio entries={results} balance={balance} address={arcAddress} walletError={circle.problem} spent={spent} addTestFunds={addTestFunds}
+          {...(baseAddress ? { base: { address: baseAddress, balance: baseBalance } } : {})} startOnBase={strategies.buyOnBase === true} /></Page>}
         right={<Page title="Activity"><Activity items={results} logNote={logNote} onOpen={setOpenEntry} /></Page>}
         middle={<Chat key={chatKey} model={loadError ? { state: 'error', message: loadError } : ready ? { state: 'ready' } : { state: 'loading' }} loadHistory={loadChat} saveHistory={keepChat} ask={ask} voice={voice} hear={hear} shop={shop} order={order}
           bitrefill={bitrefill} mirror={mirror} orderMirror={orderMirror} dine={dine} notePayment={notePayment} readReceipt={readReceipt} // receipt OCR
