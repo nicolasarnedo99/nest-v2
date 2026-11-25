@@ -39,7 +39,7 @@ import { amountFor, amountForOrder } from './lib/strategy';
 import { investedIn } from './lib/bought';
 import { tapFromIntent } from './lib/tap';
 import { removePendingInvocationAsync, useAppIntents, type AppIntentInvocation } from 'expo-app-intents';
-import { createPublicClient, erc20Abi, http, type Address, type Hex } from 'viem';
+import { createPublicClient, erc20Abi, fallback, http, type Address, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { arcTestnet, base as baseMainnet, sepolia } from 'viem/chains';
 import { color } from './ui/theme';
@@ -107,7 +107,9 @@ const baseClient = createPublicClient({ chain: baseMainnet, transport: http('htt
 // Read-only on Sepolia: the lookup's ERC-8004 agent (endpoint and payTo) before each lookup; the registry stays there.
 // The agents register v1's URLs; Nest v2 calls the same host under /arc (arcEndpoint), where it pays USDC on Arc.
 // One attempt: viem's default 3 retries would hold the tap queue for ~80 s when the RPC is down.
-const resolveClient = createPublicClient({ chain: sepolia, transport: http('https://ethereum-sepolia-rpc.publicnode.com', { timeout: 10_000, retryCount: 0 }) });
+// Two endpoints, each tried twice: on 25 Nov one dropped request ended a lookup with "could not resolve agent".
+const resolveClient = createPublicClient({ chain: sepolia, transport: fallback([
+  http('https://ethereum-sepolia-rpc.publicnode.com', { timeout: 6_000, retryCount: 1 }), http('https://sepolia.gateway.tenderly.co', { timeout: 6_000, retryCount: 1 })]) });
 const LOOKUP_HOST = `ERC-8004 agent #${config.lookup.agentId} on Sepolia`;
 // Chat reads a message into a search: the decision's settings, with room for the reply.
 const CHAT_GENERATION = { ...config.generationParams, predict: 192 };
