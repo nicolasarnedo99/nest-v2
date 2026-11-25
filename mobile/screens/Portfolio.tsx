@@ -2,7 +2,7 @@
 // its cash, its address and where its key is. With a Base wallet both chains are one view: the donut adds them up per company, and a thin
 // inner ring under each slice shows how much of it was bought on Base (real USDC, lighter blue) and on Arc testnet (darker blue).
 // No market prices: amounts are what was paid in.
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card } from '../ui/kit';
 import { Logo } from '../ui/icons';
@@ -25,6 +25,8 @@ const INNER_STROKE = 4;
 const INNER_R = R - STROKE / 2 - 8;
 const INNER_C = 2 * Math.PI * INNER_R;
 const CHAIN = { base: '#7fb0f5', arc: color.primary } as const;
+// Each chain's own icon, from base.org and arc.io (their trademarks: kept out of public material until reviewed, like the company marks).
+const CHAIN_ICON = { base: require('../assets/chains/base.png'), arc: require('../assets/chains/arc.png') } as const;
 
 // `base`: the Base mainnet wallet, when logged in there.
 export function Portfolio({ entries, balance, address, walletError, spent, addTestFunds, base }: {
@@ -60,8 +62,12 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
         ? <Text style={s.muted}>Every payment you make invests a share here.</Text>
         : <>
             {base && <View style={s.legend}>
-              <View style={[s.swatch, { backgroundColor: CHAIN.base }]} /><Text style={s.muted}>Base · real USDC</Text>
-              <View style={[s.swatch, { backgroundColor: CHAIN.arc }]} /><Text style={s.muted}>Arc · test USDC</Text>
+              {([['base', 'Base'], ['arc', 'Arc']] as const).map(([chain, name]) => (
+                <View key={chain} style={s.chain}>
+                  <View style={[s.swatch, { backgroundColor: CHAIN[chain] }]} />
+                  <Image source={CHAIN_ICON[chain]} style={s.chainIcon} accessibilityIgnoresInvertColors />
+                  <Text style={s.muted}>{name}</Text>
+                </View>))}
             </View>}
             <Card>
               {slices.map((slice, i) => (
@@ -117,8 +123,10 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
 
 const s = StyleSheet.create({
   body: { gap: space.gap },
-  legend: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  swatch: { width: 14, height: 4, borderRadius: 2, marginLeft: 8 },
+  legend: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18 },
+  chain: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  swatch: { width: 14, height: 4, borderRadius: 2 },
+  chainIcon: { width: 16, height: 16, borderRadius: 4 },
   donut: { alignSelf: 'center', width: SIZE, height: SIZE },
   center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   total: { fontSize: 32, fontWeight: '800', letterSpacing: -1, color: color.text, fontVariant: ['tabular-nums'] },
