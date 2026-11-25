@@ -17,6 +17,7 @@ CC0 covers the path data, not the brands. Every mark is a trademark of its owner
 | Walmart | `walmart` | https://corporate.walmart.com | `#FFC220` |
 | Uber | `uber` | https://assets.uber.com/d/k4nuxdZ8MC7E/logos/collection/151 | `#06C167` |
 | Starbucks | `starbucks` | https://starbucks.com | `#006241` |
+| Circle Internet Group | `circle` | https://www.circle.com | `#8669AE` |
 
 The slice colours are each company's own brand colours, picked so any two differ clearly on white (CIE76 ΔE of at least 20, checked by `tests/mobile/logos.test.ts`). Walmart uses its spark yellow because its blue sat too close to Google's; Uber uses its Eats green because its black sat too close to Apple's; Microsoft uses its logo grey.
 
