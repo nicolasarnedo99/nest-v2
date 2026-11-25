@@ -1,6 +1,6 @@
 // The portfolio page, a swipe right of the chat: what was invested per company from confirmed buys, as a donut and rows, then the wallet:
 // its cash, its address and where its key is. With a Base wallet both chains are one view: the donut adds them up per company, and a thin
-// inner ring under each slice shows how much of it was bought on Base (real USDC, lighter blue) and on Arc testnet (darker blue).
+// inner ring under each slice shows how much of it was bought on Base (real USDC, Base's blue) and on Arc testnet (Arc's navy).
 // No market prices: amounts are what was paid in.
 import { useState, type ReactNode } from 'react';
 import { Image, Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
@@ -26,7 +26,8 @@ const MID = SIZE / 2;
 const INNER_STROKE = 4;
 const INNER_R = R - STROKE / 2 - 8;
 const INNER_C = 2 * Math.PI * INNER_R;
-const CHAIN = { base: '#7fb0f5', arc: color.primary } as const;
+// The chains' own brand colours, read from their icons.
+const CHAIN = { base: '#0000ff', arc: '#1b3158' } as const;
 // Each chain's own icon, from base.org and arc.io (their trademarks: kept out of public material until reviewed, like the company marks).
 const CHAIN_ICON = { base: require('../assets/chains/base.png'), arc: require('../assets/chains/arc.png') } as const;
 
@@ -69,7 +70,6 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
             {base && <View style={s.legend}>
               {([['base', 'Base'], ['arc', 'Arc']] as const).map(([chain, name]) => (
                 <View key={chain} style={s.chain}>
-                  <View style={[s.swatch, { backgroundColor: CHAIN[chain] }]} />
                   <Image source={CHAIN_ICON[chain]} style={s.chainIcon} accessibilityIgnoresInvertColors />
                   <Text style={s.muted}>{name}</Text>
                 </View>))}
@@ -107,6 +107,9 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
   );
 }
 
+// A balance to the cent, rounded down so it never shows more than the wallet holds.
+const cents = (micro: bigint) => money(micro / 10_000n * 10_000n);
+
 // One wallet: the chain's icon, its name, the short address (a tap opens the share sheet, where Copy is) and its USDC.
 function WalletRow({ chain, name, address, balance, last, action }: { chain: 'arc' | 'base'; name: string; address: string; balance: Balance; last?: boolean; action?: ReactNode }) {
   return (
@@ -118,8 +121,8 @@ function WalletRow({ chain, name, address, balance, last, action }: { chain: 'ar
           <Text style={s.walletAddress}>{short(address)}</Text>
         </Pressable>
       </View>
-      <Text style={s.amount}>{balance === null ? '…' : 'value' in balance ? `${money(balance.value)} USDC` : balance.last ? `${money(balance.last.value)} USDC?` : 'unavailable'}</Text>
       {action}
+      <Text style={s.amount}>{balance === null ? '…' : 'value' in balance ? `${cents(balance.value)} USDC` : balance.last ? `${cents(balance.last.value)} USDC?` : 'unavailable'}</Text>
     </View>
   );
 }
@@ -128,7 +131,6 @@ const s = StyleSheet.create({
   body: { gap: space.gap },
   legend: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18 },
   chain: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  swatch: { width: 14, height: 4, borderRadius: 2 },
   chainIcon: { width: 16, height: 16, borderRadius: 4 },
   donut: { alignSelf: 'center', width: SIZE, height: SIZE },
   center: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
