@@ -16,9 +16,10 @@ type Rules = AgentWallet['limits'];
 
 export function CircleRules({ rules }: { rules: Rules }) {
   const [read, setRead] = useState<{ limits: Limit[]; budget: Budget[] } | { error: string } | null>(null);
-  // What the owner's code is for: changing the rules (the form opens) or resetting them (at once).
-  const [owner, setOwner] = useState<'change' | 'reset' | null>(null);
+  // Edit first, code last: the form opens at once, and the owner's code is asked for only when there is something to save.
   const [form, setForm] = useState<{ text: Caps; seller: boolean } | null>(null);
+  // The steps waiting for the owner's code: a save of the form, or a reset.
+  const [pending, setPending] = useState<Step[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<{ saved: boolean; lines: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,29 +27,25 @@ export function CircleRules({ rules }: { rules: Rules }) {
     return Promise.all([rules.read(), rules.budget()]).then(([limits, budget]) => setRead({ limits, budget }), failed => setRead({ error: message(failed) })); };
   useEffect(() => { void load(); }, [rules]);
   const current = read && 'limits' in read ? read.limits : null;
-  const close = () => { setOwner(null); setForm(null); setError(null); };
+  const close = () => { setPending(null); setForm(null); setError(null); };
 
   // Each step in order, then the rules read back, so what shows is what Circle has, whatever happened. A failed change keeps the form.
   const apply = async (steps: Step[], keepForm: boolean) => {
     setSaving(true); setError(null);
     const result = await runSave(steps, rules);
     rules.owner.end(); // the owner's token would otherwise let any code holding the wallet change the rules for ten minutes
-    setDone(result); setSaving(false);
+    setDone(result); setSaving(false); setPending(null);
     if (result.saved || !keepForm) close();
     await load();
   };
-  const owned = () => {
-    if (!current) return;
-    if (owner === 'reset') void apply(planSave(current, { caps: null, allowlist: null }), false);
-    else setForm(formFrom(current, SELLER));
-  };
+  const edit = () => { if (current) { setDone(null); setError(null); setForm(formFrom(current, SELLER)); } };
+  const reset = () => { if (current) { setDone(null); setError(null); setPending(planSave(current, { caps: null, allowlist: null })); } };
   const save = () => {
     if (!form || !current) return;
     const parsed = capsFromText(form.text);
     if ('error' in parsed) { setError(parsed.error); return; }
-    void apply(planSave(current, { caps: parsed.caps, allowlist: form.seller && SELLER ? [SELLER] : null }), true);
+    setError(null); setPending(planSave(current, { caps: parsed.caps, allowlist: form.seller && SELLER ? [SELLER] : null }));
   };
-  const start = (why: 'change' | 'reset') => { setDone(null); setError(null); setOwner(why); };
 
   return <>
     <Text style={s.label}>Circle's rules on Base</Text>
@@ -61,11 +58,11 @@ export function CircleRules({ rules }: { rules: Rules }) {
       {done.lines.map((line, i) => <Text key={i} style={s.small}>{line}</Text>)}
     </>}
     {saving ? <Text style={s.small}>Saving…</Text>
-      : owner === null ? <>
-        <Button kind="secondary" title="Change Circle's rules" disabled={!current} onPress={() => start('change')} />
-        <Button kind="quiet" title="Reset to Circle's default" disabled={!current} onPress={() => start('reset')} />
+      : pending ? <OwnerCode rules={rules} done={() => void apply(pending, form !== null)} cancel={() => (form ? setPending(null) : close())} />
+      : !form ? <>
+        <Button kind="secondary" title="Change Circle's rules" disabled={!current} onPress={edit} />
+        <Button kind="quiet" title="Reset to Circle's default" disabled={!current} onPress={reset} />
       </>
-      : !form ? <OwnerCode rules={rules} done={owned} cancel={close} />
       : <>
         {WINDOWS.map(([key, label, hint]) => (
           <View key={key} style={s.line}>
@@ -103,7 +100,7 @@ function OwnerCode({ rules, done, cancel }: { rules: Rules; done(): void; cancel
     rules.owner.finish(code).then(() => { setBusy(null); done(); }, failed => { setBusy(null); if (failed?.code === 'wrong_code') setCode(''); setError(message(failed)); });
   };
   return <>
-    <Text style={s.small}>Only the owner can change them. Circle emails a code to the address you log in with; it is good for ten minutes.</Text>
+    <Text style={s.small}>Only the owner can save this. Circle emails a code to the address you log in with; it is good for ten minutes.</Text>
     {!pending
       ? <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" autoCorrect={false}
           keyboardType="email-address" textContentType="emailAddress" autoComplete="email" editable={!busy} accessibilityLabel="Owner's Circle email" />
