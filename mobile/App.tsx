@@ -27,6 +27,7 @@ import { parseLog, receivedEntry, record, unsettledBuy, type AlwaysFind, type Ca
 import { LookupFailed, OrderFailed, chainTerms, paidLookup, paidOrder, type Requirement } from './lib/x402';
 import { CircleWalletCard, agents, useCircleWallet } from './screens/CircleWallet';
 import { CircleRules } from './screens/CircleRules';
+import { recovering } from './lib/embedder';
 import { NETWORKS } from 'agent-wallet-mobile';
 import { paidDiscovery } from './lib/agentres';
 import { orderUrl, type ShopQuote } from './lib/shop';
@@ -271,10 +272,23 @@ export default function App() {
   // inside one can deadlock with Chat.
   const embedId = useRef<string | null>(null);
   const brands = useRef<{ table: BrandTable; index: BrandIndex } | null>(null);
+  // Every embedding call goes through here: one at a time, and after a failure the model is loaded afresh once and the call tried again
+  // (lib/embedder.ts). The reload is not on the load chain, for the reason above; the file is cached, so it takes about a second.
+  const embedQueue = useRef(recovering(async () => {
+    const old = embedId.current;
+    embedId.current = null;
+    if (old) await unloadModel({ modelId: old, clearStorage: false }).catch(error => console.warn('EmbeddingGemma did not unload:', error));
+    embedId.current = await loadModel({ modelSrc: EMBEDDINGGEMMA_300M_Q4_0, modelType: 'llamacpp-embedding' } as never);
+    console.warn('EmbeddingGemma reloaded after a failed embedding');
+  }));
+  const embedTexts = (texts: string[]) => embedQueue.current(async () => {
+    if (!embedId.current) throw new Error('the merchant match model is not loaded');
+    return (await embed({ modelId: embedId.current, text: texts })).embedding as number[][];
+  });
   const matchCategory = async (merchant: string, lookup: { operator: string | null; note?: string }): Promise<CategoryPick | null> => {
     if (!embedId.current) throw new Error('the category model is not loaded yet');
-    const { embedding } = await embed({ modelId: embedId.current, text: [categoryQuery(merchant, lookup, ''), ...CATEGORIES.map(categoryDocument)] });
-    const [query, ...texts] = embedding as number[][];
+    const embedding = await embedTexts([categoryQuery(merchant, lookup, ''), ...CATEGORIES.map(categoryDocument)]);
+    const [query, ...texts] = embedding;
     return closestCategory(query!, texts, config.stocks);
   };
 
@@ -451,7 +465,7 @@ export default function App() {
     try {
       const embedder = embedId.current, table = brands.current;
       if (!embedder || !table) throw new Error('The merchant match is not loaded: EmbeddingGemma or the brand table failed to load');
-      const placement = await placeMerchant(name, { ...table, embed: async texts => (await embed({ modelId: embedder, text: texts })).embedding as number[][] });
+      const placement = await placeMerchant(name, { ...table, embed: embedTexts });
       // The placed company on the seller, by ticker: one it does not list buys nothing, never another company.
       const target = placement.company ? onSeller(placement.company, config) : null;
       const entry: Entry = { at: started, merchant: name, amount, company: target && 'name' in target ? target.name : placement.company?.name ?? null,
