@@ -102,7 +102,7 @@ export function Portfolio({ entries, balance, address, walletError, addTestFunds
               {base && <WalletRow chain="base" name="Base mainnet" address={base.address} balance={base.balance} last />}
             </>}
       </Card>
-      <Text style={s.foot}>Circle Agent Wallet, key shares with Circle</Text>
+      <Text style={s.foot}>Powered by Circle Agent Wallet SDK</Text>
     </View>
   );
 }
@@ -148,9 +148,9 @@ const s = StyleSheet.create({
   walletIcon: { width: 28, height: 28, borderRadius: 7 },
   walletName: { fontSize: type.body, fontWeight: '600', color: color.text },
   walletAddress: { fontSize: type.small, color: color.muted, textDecorationLine: 'underline', fontVariant: ['tabular-nums'] },
-  plus: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primary },
+  plus: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onPrimary, borderWidth: 1.5, borderColor: color.primary },
   plusBusy: { opacity: 0.5 },
-  plusText: { fontSize: 20, lineHeight: 22, fontWeight: '600', color: color.onPrimary },
+  plusText: { fontSize: 20, lineHeight: 22, fontWeight: '600', color: color.primary },
   note: { paddingHorizontal: 16, paddingBottom: 10 },
   foot: { fontSize: type.small, color: color.muted, textAlign: 'center' },
 });
