@@ -2,7 +2,8 @@
 // its cash, its address and where its key is. With a Base wallet both chains are one view: the donut adds them up per company, and a thin
 // inner ring under each slice shows how much of it was bought on Base (real USDC, lighter blue) and on Arc testnet (darker blue).
 // No market prices: amounts are what was paid in.
-import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Image, Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card } from '../ui/kit';
 import { Logo } from '../ui/icons';
@@ -12,7 +13,8 @@ import { colorFor } from '../lib/logos';
 import { chainArcs, donutArcs, portfolio, shareLabel } from '../lib/portfolio';
 import type { Entry } from '../lib/log';
 import type { TestFunds } from '../lib/faucet';
-import { AddFunds, BalanceLine, short, type Balance } from './Agent';
+import { short, type Balance } from './Agent';
+import { txUrl } from '../lib/explorer';
 
 const SIZE = 220;
 const STROKE = 28;
@@ -34,6 +36,9 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
   base?: { address: string; balance: Balance };
 }) {
   const { total, slices } = portfolio(entries, base ? 'all' : 'arc');
+  const [funds, setFunds] = useState<{ adding: true } | { added: TestFunds } | { error: string } | null>(null);
+  const adding = funds !== null && 'adding' in funds;
+  const addFunds = () => { setFunds({ adding: true }); addTestFunds().then(added => setFunds({ added }), error => setFunds({ error: error instanceof Error ? error.message : String(error) })); };
   const arcs = donutArcs(slices.map(slice => slice.share), C, GAP);
   const inner = base ? chainArcs(slices, arcs, INNER_C / C) : [];
   const turn = (offset: number, c: number) => `rotate(${-90 + offset / c * 360} ${MID} ${MID})`;
@@ -81,42 +86,40 @@ export function Portfolio({ entries, balance, address, walletError, spent, addTe
               ))}
             </Card>
           </>}
+      {/* One thin row per chain: its icon, the address (tap to copy or share it) and the cash; Arc has a + for test funds. */}
       <Card>
-        <View style={s.wallet}>
-          <Text style={s.muted}>Cash to invest · Arc testnet</Text>
-          {balance && 'value' in balance ? <Text style={s.cash}>{money(balance.value)} <Text style={s.unit}>USDC</Text></Text> : <BalanceLine balance={balance} />}
-          <Text style={s.muted}>{spent === null ? 'Spent today unavailable' : `Spent today ${money(spent)}`}</Text>
-        </View>
-        <View style={[s.row, s.last, !!address && !walletError && s.fundsAbove]}>
-          {walletError
-            ? <Text style={s.error}>Wallet error: {walletError}</Text>
-            : <>
-                <View style={s.text}>
-                  <Text style={s.address}>{address ? short(address) : 'Not logged in: Settings, Circle Agent Wallet'}</Text>
-                  <Text style={s.muted}>Circle Agent Wallet · key shares with Circle, session in this Keychain</Text>
-                </View>
-                {address && <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void Share.share({ message: address })}>
-                  <Text style={s.copy}>Copy address</Text>
-                </Pressable>}
-              </>}
-        </View>
-        {address && !walletError && <View style={s.funds}><AddFunds address={address} add={addTestFunds} /></View>}
+        {walletError ? <View style={[s.row, s.last]}><Text style={s.error}>Wallet error: {walletError}</Text></View>
+          : !address ? <View style={[s.row, s.last]}><Text style={s.muted}>Not logged in: Settings, Circle Agent Wallet</Text></View>
+          : <>
+              <WalletRow chain="arc" name="Arc testnet" address={address} balance={balance} last={!base}
+                action={<Pressable accessibilityRole="button" accessibilityLabel="Add test funds" hitSlop={8} disabled={adding} onPress={addFunds} style={[s.plus, adding && s.plusBusy]}>
+                  <Text style={s.plusText}>{adding ? '…' : '+'}</Text>
+                </Pressable>} />
+              {funds && 'added' in funds && <Pressable accessibilityRole="link" style={s.note} onPress={() => void Linking.openURL(txUrl(funds.added.transaction, true))}>
+                <Text style={s.muted}>Added {funds.added.amount} test USDC · <Text style={s.copy}>see the transfer</Text></Text>
+              </Pressable>}
+              {funds && 'error' in funds && <View style={s.note}><Text style={s.error}>{funds.error}</Text></View>}
+              {base && <WalletRow chain="base" name="Base mainnet" address={base.address} balance={base.balance} last />}
+            </>}
       </Card>
-      {base && <Card>
-        <View style={s.wallet}>
-          <Text style={s.muted}>Cash to invest · Base mainnet, real USDC</Text>
-          {base.balance && 'value' in base.balance ? <Text style={s.cash}>{money(base.balance.value)} <Text style={s.unit}>USDC</Text></Text> : <BalanceLine balance={base.balance} />}
-        </View>
-        <View style={[s.row, s.last]}>
-          <View style={s.text}>
-            <Text style={s.address}>{short(base.address)}</Text>
-            <Text style={s.muted}>Circle Agent Wallet on Base · send USDC on Base, never on Ethereum</Text>
-          </View>
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void Share.share({ message: base.address })}>
-            <Text style={s.copy}>Copy address</Text>
-          </Pressable>
-        </View>
-      </Card>}
+      <Text style={s.foot}>{spent === null ? 'Spent today unavailable' : `Spent today ${money(spent)}`} · Circle Agent Wallet, key shares with Circle</Text>
+    </View>
+  );
+}
+
+// One wallet: the chain's icon, its name, the short address (a tap opens the share sheet, where Copy is) and its USDC.
+function WalletRow({ chain, name, address, balance, last, action }: { chain: 'arc' | 'base'; name: string; address: string; balance: Balance; last?: boolean; action?: ReactNode }) {
+  return (
+    <View style={[s.row, last && s.last]}>
+      <Image source={CHAIN_ICON[chain]} style={s.walletIcon} accessibilityIgnoresInvertColors />
+      <View style={s.text}>
+        <Text style={s.walletName}>{name}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Copy the ${name} address`} hitSlop={8} onPress={() => void Share.share({ message: address })}>
+          <Text style={s.walletAddress}>{short(address)}</Text>
+        </Pressable>
+      </View>
+      <Text style={s.amount}>{balance === null ? '…' : 'value' in balance ? `${money(balance.value)} USDC` : balance.last ? `${money(balance.last.value)} USDC?` : 'unavailable'}</Text>
+      {action}
     </View>
   );
 }
@@ -132,18 +135,20 @@ const s = StyleSheet.create({
   total: { fontSize: 32, fontWeight: '800', letterSpacing: -1, color: color.text, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: color.hairline },
   last: { borderBottomWidth: 0 },
-  fundsAbove: { paddingBottom: 10 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   name: { flex: 1, fontSize: type.body, fontWeight: '600', color: color.text },
   amount: { fontSize: type.body, color: color.text, fontVariant: ['tabular-nums'] },
   share: { width: 44, textAlign: 'right', fontSize: type.small, color: color.muted, fontVariant: ['tabular-nums'] },
-  wallet: { paddingVertical: 16, paddingHorizontal: 16, gap: 4, borderBottomWidth: 1, borderBottomColor: color.hairline },
-  cash: { fontSize: 32, fontWeight: '800', letterSpacing: -1, color: color.text, fontVariant: ['tabular-nums'] },
-  unit: { fontSize: type.body, fontWeight: '600', letterSpacing: 0, color: color.muted },
   text: { flex: 1, gap: 2 },
-  address: { fontSize: type.body, fontWeight: '600', color: color.text, fontVariant: ['tabular-nums'] },
   copy: { fontSize: 14, fontWeight: '600', color: color.text, textDecorationLine: 'underline' },
   error: { fontSize: type.small, color: color.error },
   muted: { fontSize: type.small, color: color.muted },
-  funds: { paddingHorizontal: 16, paddingBottom: 16 },
+  walletIcon: { width: 28, height: 28, borderRadius: 7 },
+  walletName: { fontSize: type.body, fontWeight: '600', color: color.text },
+  walletAddress: { fontSize: type.small, color: color.muted, textDecorationLine: 'underline', fontVariant: ['tabular-nums'] },
+  plus: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: color.primary },
+  plusBusy: { opacity: 0.5 },
+  plusText: { fontSize: 20, lineHeight: 22, fontWeight: '600', color: color.onPrimary },
+  note: { paddingHorizontal: 16, paddingBottom: 10 },
+  foot: { fontSize: type.small, color: color.muted, textAlign: 'center' },
 });
