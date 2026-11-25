@@ -10,7 +10,7 @@ import { Logo } from '../ui/icons';
 import { color, space, type } from '../ui/theme';
 import { money } from '../lib/holdings';
 import { colorFor } from '../lib/logos';
-import { chainArcs, donutArcs, portfolio, shareLabel } from '../lib/portfolio';
+import { byHue, chainArcs, donutArcs, portfolio, shareLabel } from '../lib/portfolio';
 import type { Entry } from '../lib/log';
 import type { TestFunds } from '../lib/faucet';
 import { short, type Balance } from './Agent';
@@ -40,8 +40,10 @@ export function Portfolio({ entries, balance, address, walletError, addTestFunds
   const [funds, setFunds] = useState<{ adding: true } | { added: TestFunds } | { error: string } | null>(null);
   const adding = funds !== null && 'adding' in funds;
   const addFunds = () => { setFunds({ adding: true }); addTestFunds().then(added => setFunds({ added }), error => setFunds({ error: error instanceof Error ? error.message : String(error) })); };
-  const arcs = donutArcs(slices.map(slice => slice.share), C, GAP);
-  const inner = base ? chainArcs(slices, arcs, INNER_C / C) : [];
+  // The ring runs around the colour wheel, so similar brand colours sit together; the rows below stay largest first.
+  const ring = byHue(slices, colorFor);
+  const arcs = donutArcs(ring.map(slice => slice.share), C, GAP);
+  const inner = base ? chainArcs(ring, arcs, INNER_C / C) : [];
   const turn = (offset: number, c: number) => `rotate(${-90 + offset / c * 360} ${MID} ${MID})`;
   return (
     <View style={s.body}>
@@ -49,13 +51,13 @@ export function Portfolio({ entries, balance, address, walletError, addTestFunds
       <View style={s.donut} accessible accessibilityLabel={slices.length === 0 ? 'Nothing invested yet' : `Invested ${money(total)} USDC in ${slices.length} ${slices.length === 1 ? 'company' : 'companies'}`}>
         <Svg width={SIZE} height={SIZE}>
           {slices.length === 0 && <Circle cx={MID} cy={MID} r={R} fill="none" stroke={color.hairline} strokeWidth={STROKE} />}
-          {slices.map((slice, i) => arcs[i]!.length > 0 && (
+          {ring.map((slice, i) => arcs[i]!.length > 0 && (
             // Each slice is the ring's stroke dashed to its length, turned to where it starts (12 o'clock first).
             <Circle key={slice.company} cx={MID} cy={MID} r={R} fill="none" stroke={colorFor(slice.company)} strokeWidth={STROKE}
               strokeDasharray={`${arcs[i]!.length} ${C}`} transform={`rotate(${-90 + arcs[i]!.offset / C * 360} ${MID} ${MID})`} />
           ))}
           {inner.flatMap((part, i) => (['base', 'arc'] as const).map(chain => part[chain].length > 0 && (
-            <Circle key={`${slices[i]!.company}-${chain}`} cx={MID} cy={MID} r={INNER_R} fill="none" stroke={CHAIN[chain]} strokeWidth={INNER_STROKE}
+            <Circle key={`${ring[i]!.company}-${chain}`} cx={MID} cy={MID} r={INNER_R} fill="none" stroke={CHAIN[chain]} strokeWidth={INNER_STROKE}
               strokeDasharray={`${part[chain].length} ${INNER_C}`} transform={turn(part[chain].offset, INNER_C)} />)))}
         </Svg>
         <View style={s.center} pointerEvents="none">

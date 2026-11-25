@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chainArcs, donutArcs, portfolio, shareLabel } from '../../mobile/lib/portfolio.js';
+import { byHue, chainArcs, donutArcs, portfolio, shareLabel } from '../../mobile/lib/portfolio.js';
 import type { Entry } from '../../mobile/lib/log.js';
 
 let at = 0;
@@ -75,6 +75,14 @@ describe('portfolio', () => {
       { company: 'Circle Internet Group', invested: 2_000_000n, share: 50, base: 2_000_000n },
       { company: 'Apple', invested: 1_000_000n, share: 25, base: 500_000n },
       { company: 'Starbucks', invested: 1_000_000n, share: 25, base: 0n }] });
+  });
+
+  it('orders the donut around the colour wheel, so similar colours sit together and greys go last', () => {
+    const colors: Record<string, string> = { Amazon: '#FF9900', Starbucks: '#006241', Walmart: '#FFC220', Apple: '#1D1D1F', Circle: '#8669AE', Other: 'hsl(40, 42%, 42%)' };
+    const slices = ['Starbucks', 'Apple', 'Amazon', 'Circle', 'Walmart', 'Other'].map(company => ({ company, invested: 1n, share: 1 }));
+    // Orange, then the hsl one at 40°, then Walmart's yellow, green, purple; Apple's near-black has no hue to speak of.
+    expect(byHue(slices, c => colors[c]!).map(s => s.company)).toEqual(['Amazon', 'Other', 'Walmart', 'Starbucks', 'Circle', 'Apple']);
+    expect(slices[0]!.company).toBe('Starbucks'); // the rows keep their own order
   });
 
   it('splits each slice of the inner ring into its Base part, then its Arc part, on a smaller ring', () => {

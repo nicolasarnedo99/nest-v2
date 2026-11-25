@@ -51,3 +51,18 @@ export function chainArcs(slices: Slice[], arcs: Arc[], scale: number): { base: 
     return { base: { offset, length: base }, arc: { offset: offset + base, length: length - base } };
   });
 }
+
+// The donut's own order: around the colour wheel, so similar brand colours sit side by side; colours with almost no hue
+// (blacks, greys) go last. The rows under it keep largest first. `colorOf` gives "#rrggbb" or "hsl(h, s%, l%)".
+export function byHue<T extends { company: string }>(slices: T[], colorOf: (company: string) => string): T[] {
+  const key = (company: string): number => {
+    const c = colorOf(company), hsl = /^hsl\((\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?)%/.exec(c);
+    if (hsl) return Number(hsl[2]) < 12 ? 360 : Number(hsl[1]);
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255) as [number, number, number];
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (d < 0.08) return 360; // no hue to speak of
+    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  };
+  return [...slices].sort((a, b) => key(a.company) - key(b.company));
+}
